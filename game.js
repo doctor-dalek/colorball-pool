@@ -21,14 +21,15 @@ const cam = new T.PerspectiveCamera(42, 1, 0.03, 30);
   const fl = new T.Mesh(new T.PlaneGeometry(12, 12), new T.MeshBasicMaterial({ color: lin('#1b5f80') })); fl.rotation.x = -PI / 2; fl.position.y = -1; room.add(fl);
   const pm = new T.PMREMGenerator(gl); scene.environment = pm.fromScene(room, 0.02).texture;
 }
-scene.add(new T.HemisphereLight(lin('#ffe9c8'), lin('#4a6a7a'), 0.2));
+const hemi = new T.HemisphereLight(lin('#ffe9c8'), lin('#4a6a7a'), 0.2); scene.add(hemi);
+const neonL = new T.PointLight(0xffffff, 0, 7, 1.5), neonR = new T.PointLight(0xffffff, 0, 7, 1.5); neonL.position.set(-3.4, 1.1, 0); neonR.position.set(3.4, 1.1, 0); scene.add(neonL, neonR);
 const spot = new T.SpotLight(lin('#fff1d6'), 1.08, 12, 0.8, 0.55, 0); spot.position.set(0, 3.1, 0.25); spot.castShadow = true;
 spot.shadow.mapSize.set(2048, 2048); spot.shadow.camera.near = 1.5; spot.shadow.camera.far = 5; spot.shadow.bias = -0.0004; spot.shadow.radius = 4; scene.add(spot, spot.target);
 
 const tex = (w, h, f, rx, ry) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8; if (rx) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry); } return t; };
-const cloth = tex(256, 256, (x, w, h) => { x.fillStyle = '#0b6796'; x.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,20,40'},.05)`; x.fillRect(Math.random() * w, Math.random() * h, 1, 2); } }, 5, 5);
-const wood = tex(512, 512, (x, w, h) => { x.fillStyle = '#43200f'; x.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { const y = Math.random() * h, a = Math.random() * 0.13; x.strokeStyle = Math.random() < 0.6 ? `rgba(25,5,0,${a})` : `rgba(230,160,100,${a * 0.7})`; x.lineWidth = 0.5 + Math.random() * 2.5; x.beginPath(); x.moveTo(0, y); x.bezierCurveTo(w * 0.3, y + 5, w * 0.6, y - 5, w, y); x.stroke(); } }, 1.4, 1.4);
-const planks = tex(1024, 1024, (x, w, h) => { for (let r = 0; r < 12; r++) for (let k = -1; k < 3; k++) { const l = 44 + Math.random() * 10, px = k * 400 + (r * 173) % 400, py = r * h / 12; x.fillStyle = `hsl(20 34% ${l * 0.34}%)`; x.fillRect(px, py, 400, h / 12); x.strokeStyle = 'rgba(0,0,0,.6)'; x.lineWidth = 2; x.strokeRect(px, py, 400, h / 12); for (let g = 0; g < 14; g++) { x.fillStyle = `rgba(0,0,0,${Math.random() * 0.13})`; x.fillRect(px, py + Math.random() * h / 12, 400, 1.5); } } }, 5, 5);
+const clothTex = (base, fuzz) => tex(256, 256, (x, w, h) => { x.fillStyle = base; x.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,20,40'},.05)`; x.fillRect(Math.random() * w, Math.random() * h, 1, 2); } for (let i = 0; i < fuzz; i++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(255,245,220,.16)' : 'rgba(20,12,5,.16)'; x.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1); } }, 5, 5), cloth = clothTex('#0b6796', 0);
+const woodTex = (base, wear) => tex(512, 512, (x, w, h) => { x.fillStyle = base; x.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { const y = Math.random() * h, a = Math.random() * 0.13; x.strokeStyle = Math.random() < 0.6 ? `rgba(25,5,0,${a})` : `rgba(230,160,100,${a * 0.7})`; x.lineWidth = 0.5 + Math.random() * 2.5; x.beginPath(); x.moveTo(0, y); x.bezierCurveTo(w * 0.3, y + 5, w * 0.6, y - 5, w, y); x.stroke(); } for (let i = 0; i < wear; i++) { const a = Math.random() * w, y = Math.random() * h, l = 4 + Math.random() * 26, d = Math.random() * 6.3; x.strokeStyle = Math.random() < 0.6 ? 'rgba(225,180,130,.3)' : 'rgba(0,0,0,.4)'; x.lineWidth = 0.6 + Math.random() * 1.4; x.beginPath(); x.moveTo(a, y); x.lineTo(a + Math.cos(d) * l, y + Math.sin(d) * l); x.stroke(); } }, 1.4, 1.4), wood = woodTex('#43200f', 0);
+const plankTex = (hue, sat, lum) => tex(1024, 1024, (x, w, h) => { for (let r = 0; r < 12; r++) for (let k = -1; k < 3; k++) { const l = 44 + Math.random() * 10, px = k * 400 + (r * 173) % 400, py = r * h / 12; x.fillStyle = `hsl(${hue} ${sat}% ${l * lum}%)`; x.fillRect(px, py, 400, h / 12); x.strokeStyle = 'rgba(0,0,0,.6)'; x.lineWidth = 2; x.strokeRect(px, py, 400, h / 12); for (let g = 0; g < 14; g++) { x.fillStyle = `rgba(0,0,0,${Math.random() * 0.13})`; x.fillRect(px, py + Math.random() * h / 12, 400, 1.5); } } }, 5, 5), planks = plankTex(20, 34, 0.34);
 const clothM = new T.MeshStandardMaterial({ map: cloth, roughness: 0.95, envMapIntensity: 0.25, side: T.DoubleSide });
 const woodM = new T.MeshStandardMaterial({ map: wood, roughness: 0.3, envMapIntensity: 0.5 });
 const blackM = new T.MeshStandardMaterial({ color: lin('#0c0a09'), roughness: 0.75, envMapIntensity: 0.25, side: T.DoubleSide });
@@ -39,7 +40,10 @@ const INN = 0.05, OUT = 0.155, RH = 0.046;
 const bed = new T.Shape(), BX = HL + 0.14, BY = HW + 0.14; // wider than every pocket hole
 bed.moveTo(-BX, -BY); bed.lineTo(BX, -BY); bed.lineTo(BX, BY); bed.lineTo(-BX, BY); bed.closePath();
 for (const p of pockets) { const h = new T.Path(); h.absarc(p.x, p.y, p.r, 0, PI * 2, true); bed.holes.push(h); }
-flat(add(new T.ShapeGeometry(bed, 40), clothM));
+const bedG = new T.ShapeGeometry(bed, 40); flat(add(bedG, clothM));
+// marks on the cloth: one picture stretched over the whole bed
+const stainM = new T.MeshStandardMaterial({ transparent: true, roughness: 0.95, envMapIntensity: 0.15, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+const stain = flat(add(bedG, stainM)); stain.position.y = 0.0003; stain.visible = false; stain.renderOrder = -2;
 for (const p of pockets) {
   add(new T.CylinderGeometry(p.r * 1.01, p.r * 0.9, 0.13, 40, 1, true), blackM, { x: p.x, z: -p.y, y: -0.066 });
   flat(add(new T.CircleGeometry(p.r, 32), new T.MeshBasicMaterial({ color: 0x030202 }), { x: p.x, z: -p.y, y: -0.125 }));
@@ -57,6 +61,7 @@ for (const c of cushions) { // each cushion: sloped top, undercut nose, angled j
   add(g, clothM, { cast: true });
 }
 const roundRect = (o, x, y, r) => { o.moveTo(-x + r, -y); o.lineTo(x - r, -y); o.absarc(x - r, -y + r, r, -PI / 2, 0, false); o.lineTo(x, y - r); o.absarc(x - r, y - r, r, 0, PI / 2, false); o.lineTo(-x + r, y); o.absarc(-x + r, y - r, r, PI / 2, PI, false); o.lineTo(-x, -y + r); o.absarc(-x + r, -y + r, r, PI, PI * 1.5, false); return o; };
+let floor;
 { // rail tops with the pocket cut-outs
   const s = roundRect(new T.Shape(), HL + OUT, HW + OUT, 0.06), h = new T.Path(), X = HL + INN, Y = HW + INN;
   const arc = (p, x0, y0, x1, y1) => { h.lineTo(x0, y0); h.absarc(p.x, p.y, p.r, Math.atan2(y0 - p.y, x0 - p.x), Math.atan2(y1 - p.y, x1 - p.x), false); };
@@ -67,7 +72,7 @@ const roundRect = (o, x, y, r) => { o.moveTo(-x + r, -y); o.lineTo(x - r, -y); o
   const a = roundRect(new T.Shape(), HL + OUT - 0.006, HW + OUT - 0.006, 0.056), b = roundRect(new T.Path(), BX, BY, 0.047); a.holes.push(b);
   flat(add(new T.ExtrudeGeometry(a, { depth: 0.2, bevelEnabled: false, curveSegments: 16 }), woodM, { cast: true, y: -0.202 }));
   for (const x of [-1.05, 1.05]) for (const z of [-0.48, 0.48]) add(new T.CylinderGeometry(0.085, 0.055, 0.6, 24), woodM, { x, z, y: -0.48, cast: true });
-  flat(add(new T.PlaneGeometry(24, 24), new T.MeshStandardMaterial({ map: planks, roughness: 0.55, envMapIntensity: 0.12 }), { y: -0.78 }));
+  floor = flat(add(new T.PlaneGeometry(24, 24), new T.MeshStandardMaterial({ map: planks, roughness: 0.55, envMapIntensity: 0.12 }), { y: -0.78 }));
   const pearl = new T.MeshStandardMaterial({ color: lin('#fff6e2'), roughness: 0.25 }), dia = (x, y) => { const e = flat(add(new T.CircleGeometry(0.0085, 4), pearl, { x, z: -y, y: RH + 0.0008 })); e.scale.set(x > HL || x < -HL ? 1.5 : 0.8, x > HL || x < -HL ? 0.8 : 1.5, 1); };
   for (let i = 1; i < 8; i++) if (i !== 4) for (const y of [-1, 1]) dia(-HL + i * HL / 4, y * (HW + 0.105));
   for (let i = 1; i < 4; i++) for (const x of [-1, 1]) dia(x * (HL + 0.105), -HW + i * HW / 2);
@@ -104,9 +109,61 @@ function setRibbon(m, pts) {
   pts.forEach((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * m.wide / 2, ny = (b[0] - a[0]) / l * m.wide / 2; pos.push(p[0] + nx, 0.0025, -p[1] - ny, p[0] - nx, 0.0025, -p[1] + ny); if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k, k - 1, k + 1); } });
   m.geometry.dispose(); m.geometry = new T.BufferGeometry(); m.geometry.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); m.geometry.setIndex(idx);
 }
+// ---------------------------------------------------------------- the tables: what each one looks like (how it plays is in physics.js)
+const LOOKS = {
+  pro: { name: 'Tournament', cloth: '#0b6796', wood: ['#43200f', 0], floor: [20, 34, 0.34], bg: '#120c0a', spot: '#fff1d6', power: 1.08, hemi: 0.2 },
+  home: { name: 'Home', cloth: '#14693f', wood: ['#7a4a22', 0], floor: [32, 42, 0.62], bg: '#2b2118', spot: '#ffe6bd', power: 1.12, hemi: 0.34, wall: 'home' },
+  bar: { name: 'Dive bar', cloth: '#356074', wood: ['#1e1512', 260], floor: [24, 18, 0.22], bg: '#0b0708', spot: '#ffd9a0', power: 0.98, hemi: 0.13, wall: 'bar', neon: ['#ff2d55', '#25c4ff'] },
+  old: { name: 'Old basement', cloth: '#7d6a2f', wood: ['#5a3314', 120], floor: [14, 26, 0.3], bg: '#1a120b', spot: '#ffdca6', power: 1.0, hemi: 0.24, wall: 'old' }
+};
+const FELT = { new: 'new', mid: 'broken in', worn: 'worn', dirty: 'dirty' };
+const mix = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+const memo = new Map(), once = (k, f) => { if (!memo.has(k)) memo.set(k, f()); return memo.get(k); };
+const dice = n => () => { n = (n * 1664525 + 1013904223) % 4294967296; return n / 4294967296; };
+const stainTex = f => { // drawn bed-sized: wear tracks, chalk, burns, rings
+  const t = tex(2048, 1170, (x, w, h) => {
+    const r = dice(f === 'dirty' ? 77 : 31), px = v => (v + BX) / (2 * BX) * w, py = v => (BY - v) / (2 * BY) * h, m = w / (2 * BX), dirty = f === 'dirty';
+    const smudge = (a, b, rad, col, al) => { const g = x.createRadialGradient(px(a), py(b), 0, px(a), py(b), rad * m); g.addColorStop(0, `rgba(${col},${al})`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(px(a) - rad * m, py(b) - rad * m, 2 * rad * m, 2 * rad * m); };
+    const pale = '235,225,195', brown = '42,26,12', chalk = '120,190,230';
+    smudge(HL / 2, 0, 0.17, pale, dirty ? 0.3 : 0.24); smudge(-HL / 2, 0, 0.22, pale, dirty ? 0.26 : 0.2); smudge(-0.8, 0.05, 0.3, pale, 0.1); // where every rack and break has been
+    for (let i = 0; i < (dirty ? 50 : 22); i++) smudge((r() - 0.5) * 2.4, (r() - 0.5) * 1.2, 0.05 + r() * 0.22, r() < 0.6 ? brown : pale, 0.03 + r() * (dirty ? 0.1 : 0.05));
+    for (const p of pockets) smudge(p.ax, p.ay, 0.16, brown, dirty ? 0.42 : 0.25); // hands and grime by the pockets
+    x.lineCap = 'round'; for (let i = 0; i < (dirty ? 60 : 24); i++) { const a = -HL / 2 + r() * 0.3, b = (r() - 0.5) * 0.3, d = (r() - 0.5) * 0.5, l = 0.2 + r() * 0.9; x.strokeStyle = `rgba(${pale},${0.03 + r() * 0.07})`; x.lineWidth = 1 + r() * 3; x.beginPath(); x.moveTo(px(a), py(b)); x.lineTo(px(a + Math.cos(d) * l), py(b + Math.sin(d) * l)); x.stroke(); }
+    if (!dirty) return;
+    for (let i = 0; i < 9; i++) { const a = (r() - 0.5) * 2.2, b = (r() < 0.5 ? -1 : 1) * (0.3 + r() * 0.3); x.strokeStyle = `rgba(${brown},${0.22 + r() * 0.2})`; x.lineWidth = 3 + r() * 3; x.beginPath(); x.ellipse(px(a), py(b), 0.036 * m, 0.036 * m, 0, r() * 6, r() * 6 + 4.5); x.stroke(); } // glasses
+    smudge(0.45, -0.28, 0.13, brown, 0.5); smudge(0.52, -0.24, 0.09, brown, 0.4); // somebody's drink
+    for (let i = 0; i < 46; i++) smudge((r() - 0.5) * 2.5, (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.13), 0.01 + r() * 0.035, chalk, 0.18 + r() * 0.25);
+    for (let i = 0; i < 7; i++) { const a = (r() - 0.5) * 2.4, b = (r() - 0.5) * 1.2; smudge(a, b, 0.018, '20,10,4', 0.9); smudge(a, b, 0.007, '0,0,0', 1); } // cigarette burns
+    x.strokeStyle = 'rgba(10,8,6,.55)'; x.lineWidth = 2; for (const [a, b] of [[0.7, 0.2], [-0.35, -0.4]]) { x.beginPath(); x.moveTo(px(a), py(b)); x.lineTo(px(a + 0.05), py(b)); x.lineTo(px(a + 0.05), py(b - 0.045)); x.stroke(); } // little tears
+  });
+  t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.repeat.set(1 / (2 * BX), 1 / (2 * BY)); t.offset.set(0.5, 0.5); return t;
+};
+// the room around the table: four plain walls, with a picture on them
+const wallArt = {
+  home: (x, w, h) => { x.fillStyle = '#6f5a41'; x.fillRect(0, 0, w, h); const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(0.5, 'rgba(0,0,0,.05)'); g.addColorStop(1, 'rgba(0,0,0,.4)'); x.fillStyle = '#d8cdb8'; x.fillRect(0, h * 0.66, w, h * 0.34); for (let i = 0; i < 8; i++) { x.strokeStyle = '#a4977f'; x.lineWidth = 4; x.strokeRect(i * w / 8 + 14, h * 0.7, w / 8 - 28, h * 0.24); } x.fillStyle = '#efe6d3'; x.fillRect(0, h * 0.645, w, 12); for (const [u, c] of [[0.2, '#34516b'], [0.5, '#7b3b2c'], [0.8, '#3d5a3a']]) { x.fillStyle = '#2c1c10'; x.fillRect(u * w - 74, h * 0.3, 148, 110); x.fillStyle = '#efe7d6'; x.fillRect(u * w - 64, h * 0.3 + 10, 128, 90); x.fillStyle = c; x.fillRect(u * w - 46, h * 0.3 + 24, 92, 62); } x.fillStyle = g; x.fillRect(0, 0, w, h); },
+  bar: (x, w, h, neon) => { x.fillStyle = '#170d0b'; x.fillRect(0, 0, w, h); for (let r = 0; r * 22 < h; r++) for (let k = -1; k < w / 56; k++) { x.fillStyle = `hsl(${8 + Math.random() * 10} 38% ${9 + Math.random() * 6}%)`; x.fillRect(k * 56 + (r % 2) * 28 + 1.5, r * 22 + 1.5, 53, 19); } x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(0, 0, w, h); x.textAlign = 'center'; x.lineJoin = 'round'; const sign = (t, u, v, sz, c) => { x.font = `700 ${sz}px "Barlow Condensed","Arial Narrow",sans-serif`; x.shadowColor = c; for (const [b, l, a] of [[60, 9, 0.5], [26, 6, 0.9], [8, 3, 1]]) { x.shadowBlur = b; x.lineWidth = l; x.globalAlpha = a; x.strokeStyle = c; x.strokeText(t, u * w, v * h); } x.shadowBlur = 0; x.globalAlpha = 1; x.lineWidth = 2; x.strokeStyle = '#fff'; x.strokeText(t, u * w, v * h); }; sign('COLD BEER', 0.35, 0.82, 76, neon); sign('OPEN LATE', 0.65, 0.82, 76, '#ffb020'); sign('BILLIARDS', 0.5, 0.4, 90, '#7dff6a'); },
+  old: (x, w, h) => { for (let i = 0; i < 24; i++) { x.fillStyle = `hsl(${24 + Math.random() * 6} 42% ${15 + Math.random() * 5}%)`; x.fillRect(i * w / 24, 0, w / 24, h); x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(i * w / 24, 0, 4, h); for (let k = 0; k < 12; k++) { x.fillStyle = `rgba(10,4,0,${Math.random() * 0.2})`; x.fillRect(i * w / 24 + Math.random() * w / 24, 0, 1.5, h); } } x.fillStyle = '#100a06'; x.fillRect(w * 0.42, h * 0.28, w * 0.16, h * 0.34); x.fillStyle = '#c9a55a'; x.beginPath(); x.arc(w * 0.5, h * 0.45, 62, 0, 7); x.fill(); for (let i = 0; i < 20; i++) { x.fillStyle = i % 2 ? '#1b1b1b' : '#e7dcc0'; x.beginPath(); x.moveTo(w * 0.5, h * 0.45); x.arc(w * 0.5, h * 0.45, 54, i * PI / 10, (i + 1) * PI / 10); x.fill(); } x.fillStyle = '#8f1d1d'; x.beginPath(); x.arc(w * 0.5, h * 0.45, 7, 0, 7); x.fill(); const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(0,0,0,.75)'); g.addColorStop(0.5, 'rgba(0,0,0,.2)'); g.addColorStop(1, 'rgba(0,0,0,.5)'); x.fillStyle = g; x.fillRect(0, 0, w, h); }
+};
+const walls = new T.Group(); scene.add(walls);
+for (let i = 0; i < 4; i++) { const side = i % 2, e = add(new T.PlaneGeometry(side ? 11 : 9, 3.6), new T.MeshBasicMaterial({ fog: false }), { to: walls, recv: false, y: 1.02, x: side ? 0 : i ? -5.5 : 5.5, z: side ? (i === 1 ? 4.5 : -4.5) : 0 }); e.rotation.y = side ? (i === 1 ? PI : 0) : i ? PI / 2 : -PI / 2; }
+let shown = '';
+function applyTable() { // make the physics and the look match the game being played
+  const t = Pool.setTable(g.tb), key = JSON.stringify(t); if (key === shown) return; const changed = shown !== ''; shown = key; g.tb = t; dirty = true;
+  const k = LOOKS[t.id], d = { new: 0, mid: 0, worn: 0.16, dirty: 0.34 }[t.f];
+  clothM.map = once('c' + t.id + t.f, () => t.id === 'pro' && t.f === 'mid' ? cloth : clothTex(mix(t.f === 'new' && t.id === 'pro' ? '#0a72a8' : k.cloth, '#5b5340', d), { new: 0, mid: 0, worn: 900, dirty: 2200 }[t.f])); woodM.map = once('w' + t.id, () => t.id === 'pro' ? wood : woodTex(...k.wood)); woodM.roughness = t.id === 'bar' || t.id === 'old' ? 0.55 : 0.3; floor.material.map = once('f' + t.id, () => t.id === 'pro' ? planks : plankTex(...k.floor));
+  stain.visible = t.f === 'worn' || t.f === 'dirty'; if (stain.visible) stainM.map = once('s' + t.f, () => stainTex(t.f)); stainM.needsUpdate = clothM.needsUpdate = woodM.needsUpdate = floor.material.needsUpdate = true;
+  scene.background.copy(lin(k.bg)); scene.fog.color.copy(lin(k.bg)); spot.color.copy(lin(k.spot)); spot.intensity = k.power; hemi.intensity = k.hemi;
+  neonL.intensity = neonR.intensity = k.neon ? 0.5 : 0; if (k.neon) { neonL.color.copy(lin(k.neon[1])); neonR.color.copy(lin(k.neon[0])); }
+  walls.visible = !!k.wall; if (k.wall) walls.children.forEach((e, i) => { const c = k.neon && k.neon[i % 2]; e.material.map = once('wall' + k.wall + (c || ''), () => tex(1536, 512, (x, w, h) => wallArt[k.wall](x, w, h, c))); e.material.needsUpdate = true; });
+  brand.material.opacity = { new: 0.6, mid: 0.6, worn: 0.4, dirty: 0.3 }[t.f]; const grime = t.f === 'dirty' ? 1 : t.f === 'worn' ? 0.4 : 0;
+  meshes.forEach(m => { m.material.color.setRGB(1 - 0.1 * grime, 1 - 0.14 * grime, 1 - 0.24 * grime); m.material.roughness = 0.14 + 0.22 * grime; m.material.clearcoat = 1 - 0.6 * grime; });
+}
+const tableName = t => LOOKS[t.id].name + (t.f === Pool.TABLES[t.id].felt ? '' : ', ' + FELT[t.f] + ' felt');
+const ABOUT = { pro: 'The original: dead level, lively cushions.', home: 'Clean and well kept. Close to level, with slightly softer cushions.', bar: 'Soft cushions, a subtle lean, and sometimes one nearly dead rail.', old: 'Tired cushions and the most lean. Slow balls drift, so watch where they go.' };
+const PLAYS = { new: 'New felt is slick and fast: the ball slides, then rolls a long way.', mid: 'Broken-in felt plays at normal speed.', worn: 'Worn felt is a little slow.', dirty: 'Dirty felt is slow and grabby, spin dies sooner, and grubby balls cling.' };
 // ---------------------------------------------------------------- game state
-let g = Rules.fresh('r', 'cpu', 'medium'), pick = { mode: 'r', opp: 'medium', lv0: '1', lv1: '1', race: '12' };
-const called = () => g.mode === 'c' || g.mode === 'r', setup = () => ({ lv: [+pick.lv0, +pick.lv1], pro: +pick.race }), HOW = ['Calls colors', 'Calls pockets', 'Calls both balls'];
+let g = Rules.fresh('r', 'cpu', 'medium'), pick = { mode: 'r', opp: 'medium', lv0: '1', lv1: '1', race: '12', table: 'pro', felt: 'mid' };
+const called = () => g.mode === 'c' || g.mode === 'r', setup = () => ({ lv: [+pick.lv0, +pick.lv1], pro: +pick.race, tb: { id: pick.table, f: pick.felt, s: Math.floor(Math.random() * 1000) } }), HOW = ['Calls colors', 'Calls pockets', 'Calls both balls'];
 let phase = 'aim', ang = 0, power = 0, tip = { a: 0, b: 0 }, tilt = 0, guide = 2, top = false, sound = true, dirty = true, before = [], msgFoul = false;
 let aimed = 0, sel = 0, pitch = 0.4, dist = 1.35, orbit = 0, topMemo = null, cpu = null, swing = null, acc = 0, seen = 0, slow = 0, lastV = 0;
 const falling = new Map(), maxV = 9.6;
@@ -173,6 +230,7 @@ function aimAtBest() { // start each turn facing the nearest legal ball
   if (best) ang = Math.atan2(best.b.y - c.y, best.b.x - c.x); dirty = true;
 }
 function shoot(v, a, b, el) {
+  applyTable();
   before = Rules.onTable(g.w); g.w.ev.length = 0; seen = 0; acc = 0; g.w.t = 0; strike(cueBall(), ang, v, a, b, el); lastV = v; phase = 'roll'; orbit = 0; tick(0.25 + v / 9, 'cue'); say('');  $('msg').style.visibility = 'hidden'; slow = 0;
 }
 function finish() {
@@ -208,13 +266,13 @@ const pub = () => { if (room) room.presence({ ol: ol ? JSON.parse(JSON.stringify
 const saved = () => { try { const s = JSON.parse(localStorage.getItem(SAVE)); return s && s.gid && Date.now() - s.t < 864e5 && unpack(s.s) ? s : null; } catch (e) { return null; } };
 const keep = () => { try { if (net && !g.over) localStorage.setItem(SAVE, JSON.stringify({ gid: net.gid, seat: net.seat, opp: net.opp, k: net.k, s: pack(g), t: Date.now() })); else localStorage.removeItem(SAVE); } catch (e) {} };
 const round = v => Math.round(v * 1e6) / 1e6;
-function pack(g) { return { m: g.mode, t: g.turn, gr: g.groups, br: g.broken, ih: g.inHand, kt: g.kitchen, ov: g.over, wn: num(g.winner, -1), sh: g.shots, po: g.potted, co: g.color, sc: g.score, su: g.sunk, cl: g.call, ch: g.chain, lf: g.left, fs: g.first || 0, lv: g.lv, tg: g.tgt, pd: g.pend, rk: g.rk, lk: !!g.lock, b: g.w.balls.map(b => [b.id, round(b.x), round(b.y), b.on ? 1 : 0, b.pocket]) }; }
+function pack(g) { return { tb: g.tb, m: g.mode, t: g.turn, gr: g.groups, br: g.broken, ih: g.inHand, kt: g.kitchen, ov: g.over, wn: num(g.winner, -1), sh: g.shots, po: g.potted, co: g.color, sc: g.score, su: g.sunk, cl: g.call, ch: g.chain, lf: g.left, fs: g.first || 0, lv: g.lv, tg: g.tgt, pd: g.pend, rk: g.rk, lk: !!g.lock, b: g.w.balls.map(b => [b.id, round(b.x), round(b.y), b.on ? 1 : 0, b.pocket]) }; }
 function unpack(s) { // comes from another device: take nothing on trust
   if (!s || !GAMES[s.m] || !Array.isArray(s.b)) return null;
   const n = Rules.fresh(s.m, 'net', ''), two = (a, d) => [0, 1].map(i => num(a && a[i], d)), seat = v => v === 1 ? 1 : 0, lim = (v, m) => Math.max(-m, Math.min(m, v));
   for (const b of n.w.balls) { const q = s.b.find(q => Array.isArray(q) && q[0] === b.id); if (!q || !Number.isFinite(q[1]) || !Number.isFinite(q[2])) return null; b.x = lim(q[1], HL + 0.1); b.y = lim(q[2], HW + 0.1); b.on = !!q[3]; b.pocket = num(q[4], -1); const was = g.w.balls.find(o => o.id === b.id); if (was) b.q = was.q; }
   const ids = n.w.balls.map(b => b.id);
-  return Object.assign(n, { turn: seat(s.t), groups: [0, 1].map(i => ['solid', 'stripe'].includes(s.gr && s.gr[i]) ? s.gr[i] : null), broken: !!s.br, inHand: !!s.ih, kitchen: !!s.kt, over: !!s.ov, winner: num(s.wn, -1), shots: num(s.sh, 0), potted: num(s.po, 0), color: two(s.co, 0), score: two(s.sc, 0), sunk: two(s.su, 0), call: (Array.isArray(s.cl) ? s.cl : []).filter(c => c && ids.includes(c.id) && (pockets[c.p] || c.p === -1)).slice(0, 2).map(c => ({ id: c.id, p: c.p })), chain: num(s.ch, 0), left: num(s.lf, 2), first: seat(s.fs), lv: two(s.lv, 1).map(v => v === 0 || v === 2 ? v : 1), tgt: two(s.tg, 6), pend: (Array.isArray(s.pd) ? s.pd : []).filter(v => v > 0 && v < 8).slice(0, 7), rk: num(s.rk, 1), lock: !!s.lk });
+  return Object.assign(n, { tb: Pool.tableOf(s.tb), turn: seat(s.t), groups: [0, 1].map(i => ['solid', 'stripe'].includes(s.gr && s.gr[i]) ? s.gr[i] : null), broken: !!s.br, inHand: !!s.ih, kitchen: !!s.kt, over: !!s.ov, winner: num(s.wn, -1), shots: num(s.sh, 0), potted: num(s.po, 0), color: two(s.co, 0), score: two(s.sc, 0), sunk: two(s.su, 0), call: (Array.isArray(s.cl) ? s.cl : []).filter(c => c && ids.includes(c.id) && (pockets[c.p] || c.p === -1)).slice(0, 2).map(c => ({ id: c.id, p: c.p })), chain: num(s.ch, 0), left: num(s.lf, 2), first: seat(s.fs), lv: two(s.lv, 1).map(v => v === 0 || v === 2 ? v : 1), tgt: two(s.tg, 6), pend: (Array.isArray(s.pd) ? s.pd : []).filter(v => v > 0 && v < 8).slice(0, 7), rk: num(s.rk, 1), lock: !!s.lk });
 }
 function outcome(r) { const list = v => (Array.isArray(v) ? v : []).filter(Number.isFinite).slice(0, 16); return r && typeof r === 'object' ? { by: r.by === 1 ? 1 : 0, foul: String(r.foul || '').slice(0, 80), group: ['solid', 'stripe'].includes(r.group) ? r.group : null, points: num(r.points, 0), rogue: !!r.rogue, pots: list(r.pots), made: r.made ? list(r.made) : undefined, lose: !!r.lose, rerack: !!r.rerack } : null; }
 function connect() {
@@ -247,7 +305,7 @@ function pump() {
     if (busy && o.k === net.k + 1) return; const n = unpack(o.s); if (!n) return; const joined = net.k < 0;
     g = n; net.k = o.k; net.aim = null; cpu = swing = null; falling.clear(); slow = acc = seen = 0; phase = g.over ? 'over' : 'aim'; $('msg').style.visibility = ''; resetShot(); if (!g.broken) ang = 0;
     ol.k = net.k; ol.s = pack(g); ol.r = null; ol.shot = null; pub(); keep(); if (joined) menu(false);
-    const r = outcome(o.r); msgFoul = !!(r && r.foul); if (r) after(r, r.by); else { hud(); if (g.over) return; if (g.broken) aimAtBest(); prompt(joined ? 'You joined ' + net.opp : ''); }
+    const r = outcome(o.r); msgFoul = !!(r && r.foul); if (r) after(r, r.by); else { hud(); if (g.over) return; if (g.broken) aimAtBest(); prompt(joined ? 'You joined ' + net.opp + '. Table: ' + tableName(g.tb) : ''); }
   } else if (o.k === net.k && o.shot && typeof o.shot === 'object' && o.shot.id !== net.seen && isRemote() && !busy && !g.over) {
     const s = o.shot, n = unpack(s.s); net.seen = s.id; if (!n || ![s.ang, s.v, s.a, s.b, s.el].every(Number.isFinite)) return;
     n.turn = g.turn; g = n; ang = s.ang; phase = 'swing'; net.aim = null; hud(); callKey = ''; callUI(); if (g.call.length) say(net.opp + ' calls ' + callText());
@@ -281,12 +339,13 @@ function online() { // the Online part of the menu
 function host() { audio(); invite = ''; ol = { v: 1, st: 'wait', gid: gameId(), n: myNick(), mode: pick.mode }; if (window.WebRoom) try { localStorage.setItem(waitKey, JSON.stringify({ gid: ol.gid, pick, t: Date.now() })); } catch (e) {} pub(); online(); }
 function join(w) { audio(); enter({ gid: w.id, seat: 1, k: -1, peer: w.peer, goneAt: Date.now() }); pub(); online(); pump(); }
 function rejoin(s) { audio(); enter({ gid: s.gid, seat: s.seat === 1 ? 1 : 0, k: num(s.k, 0), opp: nick(s.opp) }); begin(unpack(s.s)); hud(); if (g.broken) aimAtBest(); prompt(); sync(); menu(false); pump(); }
-function rematch() { const n = Rules.fresh(g.mode, 'net', ''); n.lv = g.lv; n.tgt = g.tgt; n.first = n.turn = 1 - (g.first || 0); begin(n); net.k++; sync(); menu(false); }
+function rematch() { const n = Rules.fresh(g.mode, 'net', '', { tb: g.tb }); n.lv = g.lv; n.tgt = g.tgt; n.first = n.turn = 1 - (g.first || 0); begin(n); net.k++; sync(); menu(false); }
 try { $('nick').value = localStorage.getItem('colorball-nick') || ''; } catch (e) {}
 $('nick').addEventListener('input', () => { try { localStorage.setItem('colorball-nick', $('nick').value); } catch (e) {} if (ol) { ol.n = myNick(); pub(); } });
 // ---------------------------------------------------------------- guide: the same physics, run ahead
 function updateGuide() {
   dirty = false; const show = phase === 'aim' && !isAway() && !g.over; aimed = 0; lnCue.visible = lnAfter.visible = lnObj.visible = ghost.visible = false; if (!show) return;
+  const lean = [C.leanX, C.leanY, C.dipZ]; C.leanX = C.leanY = C.dipZ = 0; // reading the lean is the player's job
   const w = clone(g.w), c = w.balls[0]; strike(c, ang, power > 0.02 ? speedOf(power) : 3, tip.a, tip.b, tilt);
   const p0 = [[c.x, c.y]], p1 = [], p2 = []; let hit = null, rails = 0, seenEv = 0, o = null, t1 = 0, l1 = 0, l2 = 0, px, py, qx, qy;
   for (let i = 0; i < 9000; i++) {
@@ -296,7 +355,7 @@ function updateGuide() {
     if (!hit) { if (i % 24 === 0) p0.push([c.x, c.y]); if (rails > 1) break; }
     else { if (guide < 2) break; if (i % 15 === 0) { if (c.on && l1 < 0.35) { l1 += Math.hypot(c.x - px, c.y - py); px = c.x; py = c.y; p1.push([px, py]); } if (o.on && l2 < 0.55) { l2 += Math.hypot(o.x - qx, o.y - qy); qx = o.x; qy = o.y; p2.push([qx, qy]); } } if (w.t - t1 > 1.2 || (l1 >= 0.35 && l2 >= 0.55)) break; }
   }
-  aimed = hit ? hit.b : 0; callUI(); if (!guide) return;
+  [C.leanX, C.leanY, C.dipZ] = lean; aimed = hit ? hit.b : 0; callUI(); if (!guide) return;
   setRibbon(lnCue, p0); setRibbon(lnAfter, p1); setRibbon(lnObj, p2);
   const good = !hit || g.mode === 'r' && !g.chain && !g.call.length || Rules.targets(g).includes(hit.b), col = good ? 0xffffff : 0xff6a50; for (const m of [lnCue, lnObj, ghost]) m.material.color.setHex(col);
   if (hit) { ghost.visible = true; ghost.position.set(hit.x, 0.003, -hit.y); }
@@ -367,8 +426,8 @@ $('bsound').onclick = () => { sound = !sound; $('bsound').textContent = 'Sound: 
 document.querySelectorAll('#mini button').forEach(b => b.onclick = () => callPocket(+b.dataset.p));
 $('chips').onclick = e => { const b = e.target.closest('button'); if (b && canAim()) { sel = +b.dataset.b; if (byColor() && !g.chain) g.call = g.call.length ? [] : [{ id: sel, p: -1 }]; dirty = true; callKey = ''; callUI(); } };
 const menu = v => { $('menu').classList.toggle('show', v); if (v) { paint(); $('bgo').focus({ preventScroll: true }); $('menu').scrollTop = 0; } else view.focus({ preventScroll: true }); };
-const paint = () => { $('crules').style.display = pick.mode === 'c' ? '' : 'none'; $('rrules').style.display = $('frock').style.display = pick.mode === 'r' ? '' : 'none'; $('olv').style.display = pick.mode === 'r' ? '' : 'none'; { const t = [0, 1].map(i => Rules.goal(+pick.race, +pick['lv' + i])); $('rgoal').textContent = `You need ${t[0]}, they need ${t[1]}.`; } document.querySelectorAll('.opt button').forEach(b => b.setAttribute('aria-pressed', pick[b.parentNode.dataset.k] === b.dataset.v)); $('fopp').style.display = pick.mode === 'p' ? 'none' : ''; if (pick.opp === 'net' && pick.mode !== 'p') connect(); online(); };
-document.querySelectorAll('.opt button').forEach(b => b.onclick = () => { pick[b.parentNode.dataset.k] = b.dataset.v; paint(); });
+const paint = () => { $('about').textContent = ABOUT[pick.table] + ' ' + PLAYS[pick.felt]; $('crules').style.display = pick.mode === 'c' ? '' : 'none'; $('rrules').style.display = $('frock').style.display = pick.mode === 'r' ? '' : 'none'; $('olv').style.display = pick.mode === 'r' ? '' : 'none'; { const t = [0, 1].map(i => Rules.goal(+pick.race, +pick['lv' + i])); $('rgoal').textContent = `You need ${t[0]}, they need ${t[1]}.`; } document.querySelectorAll('.opt button').forEach(b => b.setAttribute('aria-pressed', pick[b.parentNode.dataset.k] === b.dataset.v)); $('fopp').style.display = pick.mode === 'p' ? 'none' : ''; if (pick.opp === 'net' && pick.mode !== 'p') connect(); online(); };
+document.querySelectorAll('.opt button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.k; pick[k] = b.dataset.v; if (k === 'table') pick.felt = Pool.TABLES[pick.table].felt; if ((k === 'table' || k === 'felt') && !net && !g.broken && phase === 'aim') g.tb = Pool.tableOf(setup().tb); paint(); });
 $('bnew').onclick = () => menu(true); $('bback').onclick = () => menu(false); $('bgo').onclick = () => { audio(); menu(false); newGame(); };
 addEventListener('hashchange', () => { invite = inviteId(); if (invite && !net) { pick.opp = 'net'; menu(true); pump(); } });
 addEventListener('keydown', e => {
@@ -392,6 +451,7 @@ function runCpu(dt) {
 }
 let pull = 0;
 function frame(dt) {
+  applyTable();
   if (net) netFrame(dt);
   if (phase === 'aim' && isCpu() && !$('menu').classList.contains('show')) runCpu(dt);
   if (phase === 'aim') pull = power * 0.3;

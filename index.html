@@ -68,6 +68,7 @@ input[type=range]{width:104px;height:32px;accent-color:var(--blue);margin:0;disp
 fieldset{border:0;padding:0;margin:0 0 14px}
 legend{padding:0 0 6px;font-weight:600}
 .opt{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px}
+.opt.two{grid-template-columns:1fr 1fr}
 .opt button[aria-pressed=true]{background:#f6eedd;color:#231713}
 .go{width:100%;min-height:52px;font-size:22px;background:#1f7cab;border-color:#9fdcf7}
 .go:hover{background:#2a91c5}
@@ -96,22 +97,24 @@ legend{padding:0 0 6px;font-weight:600}
   <div id="pw"><div id="power" tabindex="0" role="slider" aria-label="Shot power. Pull down and let go to shoot." aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div><div id="stick"></div></div><span class="cond" id="mph">Pull</span></div>
 </div>
 <div id="menu" role="dialog" aria-modal="true" aria-labelledby="mt"><div id="card">
-  <h1 id="mt"><svg viewBox="2 6 96 87" aria-hidden="true"><path d="M50 20 84 78.8H16z" stroke-linejoin="round" stroke-width="27" stroke="#fff" fill="#fff"/><path d="M50 20 84 78.8H16z" stroke-linejoin="round" stroke-width="20.5" stroke="#fff" fill="#fff"/><circle cx="50.0" cy="20.0" r="8.2" fill="#ffd21f"/><circle cx="41.5" cy="34.7" r="8.2" fill="#0b090d"/><path d="M34.1 31.2h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#ffd21f"/><circle cx="58.5" cy="34.7" r="8.2" fill="#1d63ff"/><circle cx="33.0" cy="49.4" r="8.2" fill="#0b090d"/><path d="M25.6 45.9h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#1d63ff"/><circle cx="67.0" cy="49.4" r="8.2" fill="#f0281e"/><circle cx="24.5" cy="64.1" r="8.2" fill="#8a35d6"/><circle cx="41.5" cy="64.1" r="8.2" fill="#0b090d"/><path d="M34.1 60.6h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#12b85a"/><circle cx="58.5" cy="64.1" r="8.2" fill="#9c1f33"/><circle cx="75.5" cy="64.1" r="8.2" fill="#0b090d"/><path d="M68.1 60.6h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#f0281e"/><circle cx="16.0" cy="78.8" r="8.2" fill="#0b090d"/><path d="M8.6 75.3h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#8a35d6"/><circle cx="33.0" cy="78.8" r="8.2" fill="#12b85a"/><circle cx="50.0" cy="78.8" r="8.2" fill="#0b090d"/><path d="M42.6 75.3h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#9c1f33"/><circle cx="67.0" cy="78.8" r="8.2" fill="#0b090d"/><path d="M59.6 75.3h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#ff8a1c"/><circle cx="84.0" cy="78.8" r="8.2" fill="#ff8a1c"/></svg><span>ColorBall Pool<sup>™</sup></span></h1><p id="msub">Pick a game and rack them up.</p>
+  <h1 id="mt"><svg viewBox="2 6 96 87" aria-hidden="true"><path d="M50 20 84 78.8H16z" stroke-linejoin="round" stroke-width="27" stroke="#fff" fill="#fff"/><path d="M50 20 84 78.8H16z" stroke-linejoin="round" stroke-width="20.5" stroke="#fff" fill="#fff"/><circle cx="50.0" cy="20.0" r="8.2" fill="#ffd21f"/><circle cx="41.5" cy="34.7" r="8.2" fill="#0b090d"/><path d="M34.1 31.2h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#f0281e"/><circle cx="58.5" cy="34.7" r="8.2" fill="#1d63ff"/><circle cx="33.0" cy="49.4" r="8.2" fill="#0b090d"/><path d="M25.6 45.9h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#8a35d6"/><circle cx="67.0" cy="49.4" r="8.2" fill="#ff8a1c"/><circle cx="24.5" cy="64.1" r="8.2" fill="#12b85a"/><circle cx="41.5" cy="64.1" r="8.2" fill="#0b090d"/><path d="M34.1 60.6h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#ffd21f"/><circle cx="58.5" cy="64.1" r="8.2" fill="#9c1f33"/><circle cx="75.5" cy="64.1" r="8.2" fill="#0b090d"/><path d="M68.1 60.6h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#1d63ff"/><circle cx="16.0" cy="78.8" r="8.2" fill="#f0281e"/><circle cx="33.0" cy="78.8" r="8.2" fill="#0b090d"/><path d="M25.6 75.3h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#9c1f33"/><circle cx="50.0" cy="78.8" r="8.2" fill="#0b090d"/><path d="M42.6 75.3h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#ff8a1c"/><circle cx="67.0" cy="78.8" r="8.2" fill="#8a35d6"/><circle cx="84.0" cy="78.8" r="8.2" fill="#0b090d"/><path d="M76.6 75.3h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#12b85a"/></svg><span>ColorBall Pool<sup>™</sup></span></h1><p id="msub">Pick a game and rack them up.</p>
   <fieldset><legend>Game</legend><div class="opt" data-k="mode"><button data-v="r">Rocks</button><button data-v="8">8-ball</button></div></fieldset>
   <p id="crules">No 8 ball, two shots a turn, every shot called. Pick a color and stay on it until both its balls are down. Sink the pair on back-to-back shots for 1 point, or both in one shot for 2. A leftover single is a rogue: anyone can play it, but it scores nothing.</p>
   <p id="rrules">No 8 ball, and you shoot until you miss. Sink a color pair on two straight shots for 1 point, or both in one shot for 2, even on the break. A single ball is a rock: no points, but sinking one between pairs keeps your turn going. Don't go at a rock between the two balls of a pair. First to their target wins.</p>
   <div id="frock"><fieldset><legend>You call</legend><div class="opt" data-k="lv0"><button data-v="0">Color</button><button data-v="1">Pocket</button><button data-v="2">Pro</button></div></fieldset>
   <fieldset><legend>They call</legend><div class="opt" data-k="lv1" id="olv"><button data-v="0">Color</button><button data-v="1">Pocket</button><button data-v="2">Pro</button></div></fieldset>
   <fieldset><legend>Pro target score</legend><div class="opt" data-k="race"><button data-v="12">12</button><button data-v="24">24</button><button data-v="48">48</button></div><p id="rgoal" style="margin:6px 0 0"></p></fieldset></div>
+  <fieldset><legend>Table</legend><div class="opt two" data-k="table"><button data-v="pro">Tournament</button><button data-v="home">Home</button><button data-v="bar">Dive bar</button><button data-v="old">Old basement</button></div></fieldset>
+  <fieldset><legend>Felt</legend><div class="opt two" data-k="felt"><button data-v="new">New</button><button data-v="mid">Broken in</button><button data-v="worn">Worn</button><button data-v="dirty">Dirty</button></div><p id="about" style="margin:6px 0 0"></p></fieldset>
   <fieldset id="fopp"><legend>Opponent</legend><div class="opt" data-k="opp"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button><button data-v="2p">Friend here</button><button data-v="net">Online</button></div></fieldset>
   <div id="online" style="display:none"><label for="nick">Your name</label><input id="nick" maxlength="14" autocomplete="off" placeholder="Shown to the other player"><p id="ost" role="status"></p><div id="oact"></div></div>
   <button class="go" id="bgo">Rack them up</button>
   <button id="bback" style="width:100%;margin-top:8px">Back to the table</button>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="physics.js?1796925173"></script>
-<script src="rules.js?1796925173"></script>
-<script src="net.js?1796925173"></script>
-<script src="game.js?1796925173"></script>
+<script src="physics.js?1796926287"></script>
+<script src="rules.js?1796926287"></script>
+<script src="net.js?1796926287"></script>
+<script src="game.js?1796926287"></script>
 </body>
 </html>

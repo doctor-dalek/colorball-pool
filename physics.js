@@ -15,6 +15,10 @@ var Pool = (function () {
     cueMassRatio: 0.315,          // ball mass / cue mass
     squirt: 0.035,                // radians of cue-ball deflection per R of side offset
     cueTilt: 0.05,                // a cue is never perfectly level
+    grip: 1,                      // dirty balls grab each other more
+    rail: 1,                      // cushion liveliness, 1 = new rubber
+    leanX: 0, leanY: 0,           // slope of the bed (rise over run)
+    dipX: 0, dipY: 0, dipZ: 0, dipS: 0.3, // one low spot in the slate: where, how deep, how wide
     dt: 1 / 3000
   };
   const R = C.R, HL = C.HL, HW = C.HW, sN = C.noseSin, cN = Math.sqrt(1 - sN * sN), Rc = R * cN;
@@ -33,8 +37,32 @@ var Pool = (function () {
   for (const x of [-1, 1]) { const e = HW - CM + cLen * ca(rad(38));
     cushions.push([[x * (HL + DEPTH), -e], [x * HL, -(HW - CM)], [x * HL, HW - CM], [x * (HL + DEPTH), e]]); }
   for (const c of cushions) for (let i = 0; i < 3; i++)
-    segs.push({ x: c[i][0], y: c[i][1], dx: c[i + 1][0] - c[i][0], dy: c[i + 1][1] - c[i][1], face: i !== 1 });
+    segs.push({ c: cushions.indexOf(c), e: 1, x: c[i][0], y: c[i][1], dx: c[i + 1][0] - c[i][0], dy: c[i + 1][1] - c[i][1], face: i !== 1 });
   for (const s of segs) s.l2 = s.dx * s.dx + s.dy * s.dy;
+
+  // ---- tables and felt -------------------------------------------------
+  /* Felt sets how the ball travels: fresh worsted cloth is slick and fast, dirt and chalk make it slow and grabby.
+     Table sets the cushions and how level the bed is. lean and dip are ranges; the seed fixes where inside them. */
+  const FELTS = {
+    new: { muRoll: 0.0075, muSlide: 0.18, spinDecay: 8.5, grip: 0.95 },
+    mid: { muRoll: 0.010, muSlide: 0.2, spinDecay: 10, grip: 1 },
+    worn: { muRoll: 0.013, muSlide: 0.215, spinDecay: 11.5, grip: 1.15 },
+    dirty: { muRoll: 0.016, muSlide: 0.235, spinDecay: 14, grip: 1.45 }
+  };
+  const TABLES = {
+    pro: { felt: 'mid', rail: 1, dead: 1, lean: [0, 0], dip: 0 },
+    home: { felt: 'new', rail: 0.975, dead: 1, lean: [0.0001, 0.0004], dip: 0 },
+    bar: { felt: 'dirty', rail: 0.93, dead: 0.9, lean: [0.0008, 0.0016], dip: 0.0004 },
+    old: { felt: 'worn', rail: 0.9, dead: 0.87, lean: [0.0013, 0.0024], dip: 0.0007 }
+  };
+  const tableOf = t => { const id = t && Object.prototype.hasOwnProperty.call(TABLES, t.id) ? t.id : 'pro', f = t && Object.prototype.hasOwnProperty.call(FELTS, t.f) ? t.f : TABLES[id].felt, n = t && Number.isFinite(t.s) ? Math.abs(Math.floor(t.s)) % 1000 : 0; return { id, f, s: n }; };
+  function setTable(t) {
+    t = tableOf(t); const k = TABLES[t.id], h = n => ((t.s * 7919 + n * 104729) % 1000) / 1000, a = h(1) * 2 * Math.PI, m = k.lean[0] + (k.lean[1] - k.lean[0]) * h(2);
+    Object.assign(C, FELTS[t.f], { rail: k.rail, leanX: m * ca(a), leanY: m * sa(a), dipZ: k.dip, dipX: (h(3) - 0.5) * HL * 1.4, dipY: (h(4) - 0.5) * HW * 1.2 });
+    const dead = Math.floor(h(5) * 6); for (const s of segs) s.e = s.c === dead ? k.dead : 1; return t;
+  }
+  // how high the bed is at a point, and the pull of its slope
+  const height = (x, y) => C.leanX * x + C.leanY * y - (C.dipZ ? C.dipZ * Math.exp(-((x - C.dipX) ** 2 + (y - C.dipY) ** 2) / (2 * C.dipS * C.dipS)) : 0);
 
   // ---- world ----------------------------------------------------------
   const ball = (id, x, y) => ({ id, x, y, vx: 0, vy: 0, wx: 0, wy: 0, wz: 0, on: true, m: false, pocket: -1, q: [1, 0, 0, 0] });
@@ -44,10 +72,16 @@ var Pool = (function () {
   function rack(rnd) {
     rnd = rnd || Math.random;
     const shuf = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-    const so = shuf([1, 2, 3, 4, 5, 6, 7]), st = shuf([9, 10, 11, 12, 13, 14, 15]);
-    const cor = shuf([so.pop(), st.pop()]), rest = shuf(so.concat(st)), out = [ball(0, -HL / 2, 0)];
+    // 8 in the middle, a solid and a stripe in the back corners, no two balls of a colour touching, three different corner colours
+    const at = []; for (let r = 0; r < 5; r++) for (let i = 0; i <= r; i++) at.push([r * 0.866, i - r / 2]);
+    const near = []; at.forEach((s, k) => at.forEach((t, n) => { if (n > k && Math.hypot(s[0] - t[0], s[1] - t[1]) < 1.1) near.push([k, n]); })); near.push([0, 10], [0, 14], [10, 14]);
+    let ids; for (let tries = 0; tries < 5000; tries++) {
+      const so = shuf([1, 2, 3, 4, 5, 6, 7]), st = shuf([9, 10, 11, 12, 13, 14, 15]), cor = shuf([so.pop(), st.pop()]), rest = shuf(so.concat(st));
+      ids = at.map((s, k) => k === 4 ? 8 : k === 10 ? cor[0] : k === 14 ? cor[1] : rest.pop()); if (near.every(([k, n]) => ids[k] % 8 !== ids[n] % 8)) break;
+    }
+    const out = [ball(0, -HL / 2, 0)];
     for (let r = 0, k = 0; r < 5; r++) for (let i = 0; i <= r; i++, k++) {
-      const id = k === 4 ? 8 : k === 10 ? cor[0] : k === 14 ? cor[1] : rest.pop(), gap = 2 * R + 0.00012;
+      const id = ids[k], gap = 2 * R + 0.00012;
       const j = () => (rnd() - 0.5) * 0.00008;   // no rack is perfectly tight
       const b = ball(id, HL / 2 + r * gap * 0.8660254 + j(), (i - r / 2) * gap + j());
       const u = rnd() * 6.283, v = Math.acos(2 * rnd() - 1) / 2; b.q = [ca(v), sa(v) * ca(u), sa(v) * sa(u), 0];
@@ -70,14 +104,16 @@ var Pool = (function () {
   }
 
   function move(b, dt) {
-    const g = C.g, ux = b.vx - R * b.wy, uy = b.vy + R * b.wx, u = Math.hypot(ux, uy);
+    const g = C.g; let gx = 0, gy = 0;
+    if (C.leanX || C.leanY || C.dipZ) { gx = -g * C.leanX; gy = -g * C.leanY; if (C.dipZ) { const px = b.x - C.dipX, py = b.y - C.dipY, k = g * C.dipZ / (C.dipS * C.dipS) * Math.exp(-(px * px + py * py) / (2 * C.dipS * C.dipS)); gx -= k * px; gy -= k * py; } }
+    const ux = b.vx - R * b.wy, uy = b.vy + R * b.wx, u = Math.hypot(ux, uy);
     if (u > 3.5 * C.muSlide * g * dt) {           // sliding
       const ax = -C.muSlide * g * ux / u, ay = -C.muSlide * g * uy / u;
       b.x += b.vx * dt + ax * dt * dt / 2; b.y += b.vy * dt + ay * dt * dt / 2;
-      b.vx += ax * dt; b.vy += ay * dt;
+      b.vx += (ax + gx) * dt; b.vy += (ay + gy) * dt;
       b.wx += 2.5 * ay / R * dt; b.wy -= 2.5 * ax / R * dt;
     } else {                                      // rolling
-      b.vx -= ux * 2 / 7; b.vy -= uy * 2 / 7;
+      b.vx += gx * dt * 5 / 7 - ux * 2 / 7; b.vy += gy * dt * 5 / 7 - uy * 2 / 7;
       const s = Math.hypot(b.vx, b.vy), d = C.muRoll * g * dt;
       if (s <= d) b.vx = b.vy = 0;
       else { b.x += b.vx * dt; b.y += b.vy * dt; const f = (s - d) / s; b.vx *= f; b.vy *= f; }
@@ -107,7 +143,7 @@ var Pool = (function () {
       const st = -rx * ny + ry * nx + R * oz, sz = R * (ox * ny - oy * nx), s = Math.hypot(st, sz);
       let ft = 0, fz = 0;
       if (s > 1e-9) {
-        const mu = C.muBallA + C.muBallB * Math.exp(-C.muBallC * s), f = Math.min(mu * J, s / 7);
+        const mu = C.grip * (C.muBallA + C.muBallB * Math.exp(-C.muBallC * s)), f = Math.min(mu * J, s / 7);
         ft = -f * st / s; fz = -f * sz / s;
       }
       p.vx += -J * nx - ft * ny; p.vy += -J * ny + ft * nx;
@@ -128,7 +164,7 @@ var Pool = (function () {
     b.x -= nx * (Rc - d); b.y -= ny * (Rc - d);
     const vn = b.vx * nx + b.vy * ny; if (vn <= 1e-6) return;
     const vt = -b.vx * ny + b.vy * nx, wn = b.wx * nx + b.wy * ny, wt = -b.wx * ny + b.wy * nx;
-    const e = Math.max(0.6, 0.92 - 0.035 * vn) * (s.face ? 0.85 : 1), J = (1 + e) * vn * cN;
+    const e = Math.max(0.6, 0.92 - 0.035 * vn) * (s.face ? 0.85 : 1) * C.rail * s.e, J = (1 + e) * vn * cN;
     const s1 = vt + R * (b.wz * cN - wn * sN), s2 = -sN * vn - R * wt, sl = Math.hypot(s1, s2);
     let f1 = 0, f2 = 0;
     if (sl > 1e-9) { const f = Math.min(C.muRail * J, sl * 2 / 7); f1 = -f * s1 / sl; f2 = -f * s2 / sl; }
@@ -165,12 +201,12 @@ var Pool = (function () {
   }
 
   function run(w, max, stop) { const n = (max || 30) / C.dt; for (let i = 0; i < n; i++) { if (!step(w, C.dt)) return true; if (stop && stop(w)) return false; } return false; }
-  function energy(w) { let e = 0; for (const b of w.balls) if (b.on) e += (b.vx * b.vx + b.vy * b.vy) / 2 + R * R / 5 * (b.wx * b.wx + b.wy * b.wy + b.wz * b.wz); return e; }
+  function energy(w) { let e = 0; for (const b of w.balls) if (b.on) e += C.g * height(b.x, b.y) + (b.vx * b.vx + b.vy * b.vy) / 2 + R * R / 5 * (b.wx * b.wx + b.wy * b.wy + b.wz * b.wz); return e; }
   function spinBall(b, dt) { // visual orientation
     const w = Math.hypot(b.wx, b.wy, b.wz); if (w < 1e-6) return;
     const h = w * dt / 2, s = sa(h) / w, c = ca(h), x = b.wx * s, y = b.wy * s, z = b.wz * s, [W, X, Y, Z] = b.q;
     const q = [c * W - x * X - y * Y - z * Z, c * X + x * W + y * Z - z * Y, c * Y - x * Z + y * W + z * X, c * Z + x * Y - y * X + z * W];
     const l = Math.hypot(...q); b.q = q.map(v => v / l);
   }
-  return { C, pockets, cushions, ball, world, clone, rack, strike, step, run, energy, spinBall };
+  return { C, TABLES, FELTS, tableOf, setTable, height, pockets, cushions, ball, world, clone, rack, strike, step, run, energy, spinBall };
 })();

@@ -45,7 +45,7 @@ var Rules = (function () {
   const goal = (pro, lv) => Math.max(1, Math.round(pro * [0.25, 0.5, 1][lv]));
   function fresh(mode, opp, level, o) {
     const lv = o && o.lv || [1, 1], pro = o && o.pro || 12;
-    return { lv: lv.slice(), tgt: lv.map(l => goal(pro, l)), pend: [], rk: 1, mode, opp, level, turn: 0, groups: [null, null], broken: false, inHand: true, kitchen: true, over: false, shots: 0, potted: 0, color: [0, 0], score: [0, 0], sunk: [0, 0], call: [], chain: 0, left: 2, w: world(rackFor(mode)) };
+    return { tb: Pool.tableOf(o && o.tb), lv: lv.slice(), tgt: lv.map(l => goal(pro, l)), pend: [], rk: 1, mode, opp, level, turn: 0, groups: [null, null], broken: false, inHand: true, kitchen: true, over: false, shots: 0, potted: 0, color: [0, 0], score: [0, 0], sunk: [0, 0], call: [], chain: 0, left: 2, w: world(rackFor(mode)) };
   }
   const rogue = (g, ids, id) => (g.mode === 'c' || g.mode === 'r') && g.chain !== color(id) && !(g.pend || []).includes(color(id)) && ids.filter(i => color(i) === color(id)).length === 1;
   // balls the shooter may legally hit first
