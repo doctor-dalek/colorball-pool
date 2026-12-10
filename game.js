@@ -172,7 +172,7 @@ const tableName = t => LOOKS[t.id].name + (t.f === Pool.TABLES[t.id].felt ? '' :
 const ABOUT = { pro: 'The original: dead level, lively cushions.', home: 'Clean and well kept. Close to level, with slightly softer cushions.', bar: 'A 7-foot table with soft cushions, a subtle lean, and sometimes one nearly dead rail.', old: 'Tired cushions and the most lean. Slow balls drift, so watch where they go.' };
 const PLAYS = { new: 'New felt is slick and fast: the ball slides, then rolls a long way.', mid: 'Broken-in felt plays at normal speed.', worn: 'Worn felt is a little slow.', dirty: 'Dirty felt is slow and grabby, spin dies sooner, and grubby balls cling.' };
 // ---------------------------------------------------------------- game state
-let g = Rules.fresh('r', 'cpu', 'medium'), pick = { mode: 'r', opp: 'medium', lv0: '1', lv1: '1', race: '12', table: 'pro', felt: 'mid' };
+let g = Rules.fresh('r', 'cpu', 'medium'), pick = { mode: 'r', opp: 'medium', lv0: '1', lv1: '1', race: '12', table: 'pro', felt: 'mid', prac: 'r' };
 const called = () => g.mode === 'c' || g.mode === 'r', setup = () => ({ lv: [+pick.lv0, +pick.lv1], pro: +pick.race, tb: { id: pick.table, f: pick.felt, s: Math.floor(Math.random() * 1000) } }), HOW = ['Calls colors', 'Calls pockets', 'Calls both balls'];
 let phase = 'aim', ang = 0, power = 0, tip = { a: 0, b: 0 }, tilt = 0, guide = 2, top = false, sound = true, dirty = true, before = [], msgFoul = false;
 let held = false, side = false, look = false, reframe = false, zm = 1, pan = { x: 0, y: 0 }, sYaw = 0, sPitch = 0.5, sDist = 2, camD = 2;
@@ -189,7 +189,7 @@ function hud() {
   for (const t of [0, 1]) {
     const el = $('p' + t); el.style.visibility = g.mode === 'p' && t ? 'hidden' : ''; el.classList.toggle('on', g.turn === t && !g.over && g.mode !== 'p'); el.children[0].textContent = name(t);
     const grp = g.groups[t]; let h;
-    if (g.mode === 'p') h = `${g.potted} potted in ${g.shots} shots`;
+    if (g.mode === 'p') h = `${g.potted} potted in ${g.shots} shot${g.shots === 1 ? "" : "s"}`;
     else if (called()) h = '';
     else if (g.mode === '9') h = on.length ? 'Ball on: ' + icons([Math.min(...on)]) : '';
     else if (!grp) h = g.broken ? 'Open table' : 'To break'; else { const own = on.filter(i => Rules.type(i) === grp); h = icons(own.length ? own : on.includes(8) ? [8] : []); }
@@ -219,7 +219,7 @@ function statsUI() {
 function showStats(v) { $('stats').hidden = !v; $('bstat').setAttribute('aria-expanded', v); if (v) { openPanel(''); statsUI(); } }
 let msgT = 0, panel = '', panelT = 0, wantPad = false;
 const HOLD = { spin: 12000, more: 8000, cams: 6000 };
-function fadeMsg() { clearTimeout(msgT); $('msg').classList.remove('old'); msgT = setTimeout(() => { if (g.over || (g.inHand && !isAway())) fadeMsg(); else $('msg').classList.add('old'); }, 6000); }
+function fadeMsg() { clearTimeout(msgT); $('msg').classList.remove('old'); msgT = setTimeout(() => { if (g.over || (g.inHand && !isAway() && g.mode !== 'p')) fadeMsg(); else $('msg').classList.add('old'); }, 6000); }
 function openPanel(p) { // one drawer open at a time; it closes itself when left alone
   if (p && !$('stats').hidden) showStats(false); if (p !== panel) { panel = p; for (const k of ['spin', 'more', 'cams']) { $('hud').classList.toggle('p-' + k, p === k); $('b' + k).setAttribute('aria-expanded', p === k); } }
   clearTimeout(panelT); if (p) panelT = setTimeout(() => { if (p === 'cams' && look) openPanel(p); else openPanel(''); }, HOLD[p]); }
@@ -231,7 +231,7 @@ function prompt(prefix) {
   if (isCpu()) s = 'Computer is lining up a shot';
   else if (isRemote()) s = net.opp + ' is lining up a shot';
   else if (!g.broken) s = 'Drag to aim, then pull the cue down and let go to break';
-  else if (g.inHand) s = (g.mode === 'p' ? '' : me + (me === 'You' ? ' have' : ' has') + ' ball in hand. ') + 'Drag the cue ball to place it' + (g.mode === 'c' ? ', then shoot ' + (g.color[g.turn] ? Rules.COLORS[g.color[g.turn]] : 'any color') : g.mode === 'r' ? ', then pick any color' : '');
+  else if (g.inHand) s = (g.mode === 'p' ? '' : me + (me === 'You' ? ' have' : ' has') + ' ball in hand. ') + 'Drag the cue ball to place it' + (g.mode === 'p' ? ', or line up any ball' : g.mode === 'c' ? ', then shoot ' + (g.color[g.turn] ? Rules.COLORS[g.color[g.turn]] : 'any color') : g.mode === 'r' ? ', then pick any color' : '');
   else if (g.mode === 'r') s = (me === 'You' ? '' : me + ': ') + (g.chain ? 'Sink the other ' + Rules.COLORS[g.chain] + ' for a point' : g.pend.length ? 'Sink ' + g.pend.map(k => Rules.COLORS[k]).join(' or ') + ' for a point, or switch color' : 'Pick a color or a rock') + ['. Aim at it and shoot', '. Tap the ball you want, then its pocket', g.lock ? '. Your call stands' : '. Tap each ball, then its pocket'][g.lv[g.turn]];
   else if (g.mode === 'c') { const k = g.color[g.turn]; s = (me === 'You' ? 'Your' : me + ',') + (g.left === 2 ? ' first' : ' second') + ' shot: ' + (k ? Rules.COLORS[k] + (Rules.onTable(g.w).some(i => Rules.rogue(g, Rules.onTable(g.w), i)) ? ' or a rogue' : '') : 'any color') + '. Aim, then tap a pocket to call it'; }
   else s = g.mode === 'p' ? 'Line up any ball' : me === 'You' ? 'Your shot' : me + ' to shoot';
@@ -262,6 +262,7 @@ function ballAt(x, y, reach) { // the ball nearest this point on the screen
 }
 function callUI() {
   $('hud').classList.toggle('picking', tray && (calling() || comboing()) && !isAway()); // the ball list gets the screen to itself
+  if (g.mode === 'p') return practiceUI();
   if (comboing()) return comboUI();
   const on = calling(), ids = on ? callBalls() : [], act = active(), turnDeg = top ? (innerWidth / innerHeight < 0.95 ? -90 : 0) : Math.round((side ? sYaw : ang) / PI * 2) * 90 - 90;
   const key = JSON.stringify([on, isAway(), ids, act, g.call, top, turnDeg, tray, wantPad, g.lock, Rules.onTable(g.w)]); if (key === callKey) return; callKey = key;
@@ -287,7 +288,23 @@ function callPocket(p) {
   say(!g.call.length ? 'Call your shot: tap a pocket' : pro && other ? `Now tap a pocket for the ${other}` : 'Called. Pull the cue to shoot' + (g.mode === 'c' && g.call.length === 1 && other ? `, or tap the ${other} to call it too` : ''));
 }
 function begin(n) { g = n; phase = g.over ? 'over' : 'aim'; cpu = swing = null; falling.clear(); msgFoul = false; orbit = 0; slow = acc = seen = 0; $('msg').style.visibility = ''; setTop(false); topMemo = null; resetShot(); ang = 0; hud(); prompt(); }
-function newGame() { if (net || ol) leave(); begin(Rules.fresh(pick.mode, pick.opp === '2p' ? '2p' : 'cpu', pick.opp, setup())); }
+// ---- practice: no turns, no fouls, move anything, take shots back
+let moving = false, past = [];
+function practice() {
+  const n = Rules.fresh('p', 'cpu', 'medium', setup()); n.w = Rules.fresh(pick.prac === '8' ? '8' : 'r', 'cpu', 'medium', { ...setup(), tb: n.tb }).w; n.kitchen = false;
+  if (pick.prac === 's') { n.broken = true; for (const b of n.w.balls) if (b.id) for (let i = 0; i < 500; i++) { const x = (Math.random() * 2 - 1) * (C.HL - 0.12), y = (Math.random() * 2 - 1) * (C.HW - 0.12); if (n.w.balls.every(q => q === b || Math.hypot(q.x - x, q.y - y) > 0.14)) { b.x = x; b.y = y; break; } } }
+  past = []; moving = false; return n;
+}
+function takeBack() {
+  const p = past.pop(); if (!p) return; for (const q of p.b) Object.assign(g.w.balls.find(b => b.id === q.id), q, { vx: 0, vy: 0, wx: 0, wy: 0, wz: 0, m: false });
+  Object.assign(g, p.g); falling.clear(); msgFoul = false; resetShot(); ang = p.ang; hud(); say('Shot taken back');
+}
+function practiceUI() {
+  const on = phase === 'aim', key = JSON.stringify(['p', on, moving, past.length]); if (key === callKey) return; callKey = key;
+  rings.forEach(m => m.visible = false); $('mini').style.display = 'none'; $('call').style.display = on ? '' : 'none';
+  $('chips').innerHTML = `<button data-prac="move" aria-pressed="${moving}">${moving ? 'Done moving' : 'Move balls'}</button><button data-prac="back" ${past.length ? '' : 'disabled'}>Undo shot</button><button data-prac="rack">Rack again</button>`;
+}
+function newGame() { if (net || ol) leave(); if (pick.mode === 'p') return begin(practice()); begin(Rules.fresh(pick.mode, pick.opp === '2p' ? '2p' : 'cpu', pick.opp, setup())); }
 function resetShot() { setPower(0); tip = { a: 0, b: 0 }; tilt = 0; sel = 0; shotMs = 0; tray = wantPad = false; if (side && !held) reframe = true; callKey = ''; $('tilt').value = 0; showSpin(); dirty = true; }
 function aimAtBest() { // start each turn facing the nearest legal ball
   const c = cueBall(), ids = Rules.targets(g); let best = null; for (const b of g.w.balls) if (b.on && ids.includes(b.id)) { const d = Math.hypot(b.x - c.x, b.y - c.y); if (!best || d < best.d) best = { d, b }; }
@@ -295,6 +312,7 @@ function aimAtBest() { // start each turn facing the nearest legal ball
 }
 function shoot(v, a, b, el) {
   applyTable();
+  if (g.mode === 'p') { past.push({ ang, b: g.w.balls.map(b => ({ id: b.id, x: b.x, y: b.y, on: b.on, pocket: b.pocket })), g: { shots: g.shots, potted: g.potted, broken: g.broken, inHand: g.inHand } }); if (past.length > 100) past.shift(); moving = false; }
   before = Rules.onTable(g.w); g.w.ev.length = 0; seen = 0; acc = 0; g.w.t = 0; strike(cueBall(), ang, v, a, b, el); lastV = v; phase = 'roll'; orbit = 0; tick(0.25 + v / 9, 'cue'); say('');  $('msg').style.visibility = 'hidden'; slow = 0;
 }
 function finish() {
@@ -312,7 +330,7 @@ function after(r, by) { // say what the shot meant
     if (g.mode === 'r') return say(`${w}, reaching ${g.tgt[g.winner]}. Final score ${g.score[0]} to ${g.score[1]}. Press New game to play again`);
     say(w + why + '. Press New game to play again'); return; }
   if (g.broken) aimAtBest(); else ang = 0;
-  let pre = r.foul ? 'Foul: ' + r.foul : r.group ? (g.groups[0] === 'solid' ? name(0) : name(1)) + (name(g.groups[0] === 'solid' ? 0 : 1) === 'You' ? ' have' : ' has') + ' solids' : r.points ? `${who ? (net ? net.opp : 'Computer') + ' scores' : 'Good shot'}: ${r.points} point${r.points > 1 ? 's' : ''}` : r.rogue ? (g.mode === 'r' ? 'Rock down, no points' : 'Rogue ball, no points') : called() && r.pots.length && r.made && !r.made.length && g.shots > 1 ? 'That was not the called shot' : '';
+  let pre = g.mode === 'p' ? r.foul : r.foul ? 'Foul: ' + r.foul : r.group ? (g.groups[0] === 'solid' ? name(0) : name(1)) + (name(g.groups[0] === 'solid' ? 0 : 1) === 'You' ? ' have' : ' has') + ' solids' : r.points ? `${who ? (net ? net.opp : 'Computer') + ' scores' : 'Good shot'}: ${r.points} point${r.points > 1 ? 's' : ''}` : r.rogue ? (g.mode === 'r' ? 'Rock down, no points' : 'Rogue ball, no points') : called() && r.pots.length && r.made && !r.made.length && g.shots > 1 ? 'That was not the called shot' : '';
   if (g.mode === '8' && !r.foul && r.uncalled && r.uncalled.length) pre = (pre ? pre + '. ' : '') + 'Uncalled combo, the ' + r.uncalled.join(' and ') + ' didn\'t count';
   if (r.rerack) pre = (pre ? pre + '. ' : '') + 'New rack, ' + (name(g.turn) === 'You' ? 'you break' : name(g.turn) + ' breaks');
   prompt(pre);
@@ -477,14 +495,14 @@ view.addEventListener('pointerdown', e => {
   if (!(panel === 'cams' && look)) openPanel('');
   audio(); view.focus({ preventScroll: true }); try { view.setPointerCapture(e.pointerId); } catch (x) {} ptrs.set(e.pointerId, e);
   if (ptrs.size > 1) { drag = null; pinch = 0; mid = null; return; }
-  const p = ground(e), c = cueBall(), looking = look || e.button === 2, place = !looking && canAim() && g.inHand && p && Math.hypot(p.x - c.x, p.y - c.y) < (top ? 0.12 : 0.09);
+  const p = ground(e), c = cueBall(), looking = look || e.button === 2, place = !looking && canAim() && g.inHand && p && Math.hypot(p.x - c.x, p.y - c.y) < (top ? 0.12 : 0.09) ? c : moving && !looking && canAim() && p ? g.w.balls.filter(b => b.on).map(b => [Math.hypot(b.x - p.x, b.y - p.y), b]).filter(q => q[0] < 0.11).sort((a, b) => a[0] - b[0]).map(q => q[1])[0] : null;
   drag = { x: e.clientX, y: e.clientY, moved: 0, t0: e.timeStamp, t: e.timeStamp, v: 0, looking, place, a: p ? Math.atan2(p.y - c.y, p.x - c.x) : 0 };
 });
 view.addEventListener('pointermove', e => {
   if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, e);
   if (ptrs.size > 1) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); const m = { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 }; if (pinch) { zoom(pinch / d, m); lookBy(m.clientX - mid.clientX, m.clientY - mid.clientY, true); } pinch = d; mid = m; return; }
   if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
-  if (drag.place) { const p = ground(e); if (p) { const c = cueBall(), lim = R + 0.001, x = Math.max(-HL + lim, Math.min(g.kitchen ? -HL / 2 : HL - lim, p.x)), y = Math.max(-HW + lim, Math.min(HW - lim, p.y)); if (Rules.free(g.w, x, y, 0)) { c.x = x; c.y = y; dirty = true; } } return; }
+  if (drag.place) { const p = ground(e); if (p) { const c = drag.place, lim = R + 0.001, x = Math.max(-HL + lim, Math.min(g.kitchen && !c.id ? -HL / 2 : HL - lim, p.x)), y = Math.max(-HW + lim, Math.min(HW - lim, p.y)); if (Rules.free(g.w, x, y, c.id)) { c.x = x; c.y = y; dirty = true; } } return; }
   if (drag.moved < 4) return;
   if (drag.looking) return lookBy(dx, dy, false);
   // slow drags turn the cue finely, quick swipes turn it fast; a mostly up-and-down drag only tilts the camera
@@ -525,10 +543,10 @@ $('bstat').onclick = () => showStats($('stats').hidden); $('stx').onclick = () =
 $('cams').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.cam) { setView(b.dataset.cam); setLook(false); } else if (b.dataset.zoom) { if (!e.detail) zoom(+b.dataset.zoom); } else setLook(!look); }; $('bguide').onclick = () => { guide = (guide + 2) % 3; $('bguide').textContent = 'Guide: ' + ['off', 'short', 'full'][guide]; dirty = true; };
 $('bsound').onclick = () => { sound = !sound; $('bsound').textContent = 'Sound: ' + (sound ? 'on' : 'off'); };
 document.querySelectorAll('#mini button').forEach(b => b.onclick = () => callPocket(+b.dataset.p));
-$('chips').onclick = e => { const b = e.target.closest('button'); if (!b || !canAim()) return; if (b.dataset.pick) { tray = !tray; callKey = ''; callUI(); } else if (comboing()) selectCombo(+b.dataset.b); else selectBall(+b.dataset.b); };
+$('chips').onclick = e => { const b = e.target.closest('button'); if (!b || !canAim()) return; if (b.dataset.prac) { if (b.dataset.prac === 'move') { moving = !moving; callKey = ''; callUI(); say(moving ? 'Drag any ball to move it' : 'Line up any ball'); } else if (b.dataset.prac === 'back') takeBack(); else begin(practice()); return; } if (b.dataset.pick) { tray = !tray; callKey = ''; callUI(); } else if (comboing()) selectCombo(+b.dataset.b); else selectBall(+b.dataset.b); };
 const menu = v => { $('menu').classList.toggle('show', v); if (v) { paint(); $('bgo').focus({ preventScroll: true }); $('menu').scrollTop = 0; } else view.focus({ preventScroll: true }); };
-const paint = () => { $('about').textContent = ABOUT[pick.table] + ' ' + PLAYS[pick.felt]; $('erules').style.display = pick.mode === '8' ? '' : 'none'; $('crules').style.display = pick.mode === 'c' ? '' : 'none'; $('rrules').style.display = $('frock').style.display = pick.mode === 'r' ? '' : 'none'; $('olv').style.display = pick.mode === 'r' ? '' : 'none'; { const t = [0, 1].map(i => Rules.goal(+pick.race, +pick['lv' + i])); $('rgoal').textContent = `You need ${t[0]}, they need ${t[1]}.`; } document.querySelectorAll('.opt button').forEach(b => b.setAttribute('aria-pressed', pick[b.parentNode.dataset.k] === b.dataset.v)); $('fopp').style.display = pick.mode === 'p' ? 'none' : ''; if (pick.opp === 'net' && pick.mode !== 'p') connect(); online(); };
-document.querySelectorAll('.opt button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.k; pick[k] = b.dataset.v; if (k === 'table') pick.felt = Pool.TABLES[pick.table].felt; if ((k === 'table' || k === 'felt') && !net && !g.broken && !g.shots && phase === 'aim') begin(Rules.fresh(g.mode, g.opp, g.level, setup())); paint(); });
+const paint = () => { $('about').textContent = ABOUT[pick.table] + ' ' + PLAYS[pick.felt]; $('erules').style.display = pick.mode === '8' ? '' : 'none'; $('crules').style.display = pick.mode === 'c' ? '' : 'none'; $('rrules').style.display = $('frock').style.display = pick.mode === 'r' ? '' : 'none'; $('olv').style.display = pick.mode === 'r' ? '' : 'none'; { const t = [0, 1].map(i => Rules.goal(+pick.race, +pick['lv' + i])); $('rgoal').textContent = `You need ${t[0]}, they need ${t[1]}.`; } document.querySelectorAll('.opt button').forEach(b => b.setAttribute('aria-pressed', pick[b.parentNode.dataset.k] === b.dataset.v)); $('fopp').style.display = pick.mode === 'p' ? 'none' : ''; $('fprac').style.display = pick.mode === 'p' ? '' : 'none'; if (pick.opp === 'net' && pick.mode !== 'p') connect(); online(); };
+document.querySelectorAll('.opt button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.k; pick[k] = b.dataset.v; if (k === 'table') pick.felt = Pool.TABLES[pick.table].felt; if ((k === 'table' || k === 'felt') && !net && !g.broken && !g.shots && phase === 'aim') begin(g.mode === 'p' ? practice() : Rules.fresh(g.mode, g.opp, g.level, setup())); paint(); });
 $('bnew').onclick = () => menu(true); $('bback').onclick = () => menu(false); $('bgo').onclick = () => { audio(); menu(false); newGame(); };
 addEventListener('hashchange', () => { invite = inviteId(); if (invite && !net) { pick.opp = 'net'; menu(true); pump(); } });
 addEventListener('keydown', e => {
@@ -581,7 +599,7 @@ let last = 0, sum = 0, cnt = 0; const loop = t => { const dt = Math.min(0.05, (t
   sum += dt; if (++cnt === 60) { if (sum > 1.45 && ratio > 1) { ratio = Math.max(1, ratio - 0.5); resize(); } sum = cnt = 0; } // slower machine: draw fewer pixels
   requestAnimationFrame(loop); };
 // keep a game in progress across a page update
-const start = d => { const going = d && d.g && d.g.w && d.g.opp !== 'net'; if (going) { g = { log: [], ms: 0, ...d.g }; pick = { ...pick, ...d.pick }; if (!['r', '8'].includes(pick.mode)) pick.mode = 'r'; ang = d.ang || 0; } hud(); prompt(); dirty = true; if (!going) { const w = window.WebRoom && !invite && !saved() && waiting(); if (w) { pick = { ...pick, ...w.pick, opp: 'net' }; ol = { v: 1, st: 'wait', gid: w.gid, n: myNick(), mode: pick.mode }; } if (saved() || invite) pick.opp = 'net'; menu(true); } requestAnimationFrame(loop); };
+const start = d => { const going = d && d.g && d.g.w && d.g.opp !== 'net'; if (going) { g = { log: [], ms: 0, ...d.g }; pick = { ...pick, ...d.pick }; if (!['r', '8', 'p'].includes(pick.mode)) pick.mode = 'r'; ang = d.ang || 0; } hud(); prompt(); dirty = true; if (!going) { const w = window.WebRoom && !invite && !saved() && waiting(); if (w) { pick = { ...pick, ...w.pick, opp: 'net' }; ol = { v: 1, st: 'wait', gid: w.gid, n: myNick(), mode: pick.mode }; } if (saved() || invite) pick.opp = 'net'; menu(true); } requestAnimationFrame(loop); };
 try { window.claude?.hot?.snapshot?.(() => phase === 'roll' || phase === 'swing' ? {} : { g: JSON.parse(JSON.stringify(g)), pick, ang }); } catch (e) {}
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
 document.fonts?.ready?.then(() => { brand.material.map = brandTex(); brand.material.needsUpdate = true; meshes.forEach((m, id) => { m.material.map = ballTex(id); m.material.needsUpdate = true; }); });
