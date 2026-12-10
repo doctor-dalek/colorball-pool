@@ -20,7 +20,7 @@ h1,h2,b,button,.cond{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
 #view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}
 #view:active{cursor:grabbing}
 #hud{position:fixed;inset:0;pointer-events:none;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-#hud button,#hud input,#pad,#power{pointer-events:auto}
+#hud button,#hud input,#pad,#power,#cams{pointer-events:auto}
 button{font-size:18px;font-weight:600;min-height:44px;padding:0 14px;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:8px;cursor:pointer}
 button:hover{background:#3a281f}
 button:focus-visible,#pad:focus-visible,#power:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
@@ -56,6 +56,7 @@ input[type=range]{width:104px;height:32px;accent-color:var(--blue);margin:0;disp
 #btns{display:flex;gap:8px;flex-wrap:wrap}
 #pw{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:64px;text-align:center}
 #power{position:relative;height:min(46vh,380px);border-radius:12px;background:var(--panel);border:1px solid var(--edge);touch-action:none;cursor:ns-resize;overflow:hidden}
+#cams{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:calc(min(46vh,380px) + 56px);display:grid;grid-template-columns:52px 52px;gap:5px}#cams button{padding:0;font-size:16px;min-height:44px}#cams [data-zoom]{font-size:24px;line-height:1}#cams [aria-pressed=true]{background:#f6eedd;color:#231713}
 #fill{position:absolute;inset:0;background:linear-gradient(#58b7e0,#e8c95a 55%,#e2492f);clip-path:inset(0 0 100% 0);opacity:.85}
 #stick{position:absolute;left:50%;top:0;width:12px;height:100%;margin-left:-6px;border-radius:3px;background:linear-gradient(#2d8fc4 0 5px,#f4ecd8 5px 16px,#d8ad6c 16px 55%,#4b1d14 55%);pointer-events:none}
 #pw span{display:block;margin-top:5px;font-size:15px;white-space:nowrap;background:var(--panel);border-radius:6px}
@@ -79,8 +80,8 @@ details{margin:0 0 14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 .go:hover{background:#2a91c5}
 #fail{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
 @media(max-width:480px){.opt.two{grid-template-columns:1fr 1fr}#card h1{font-size:30px}#card h1 svg{width:56px;height:51px}#card{padding:18px 20px}#start{margin:0 -20px;padding:10px 20px}#card button{min-height:42px}fieldset{margin-bottom:10px}}
-@media(max-width:700px){#top{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}#msg{grid-column:1/-1;grid-row:2;font-size:15px}.plq{padding:5px 9px}.plq:last-child{justify-self:stretch}.bi{width:16px;height:16px;line-height:16px;font-size:10px}.bi i{width:10px;height:10px;margin:3px;line-height:10px;font-size:9px}.row{gap:2px}#mini{bottom:176px}#chips button{font-size:15px;padding:0 9px}#low{right:84px;display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px;align-items:center}#spin{display:contents}#spin>div:last-child{order:3;grid-column:1/-1;display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:8px;padding:4px 10px}#spin input{width:auto;flex:1}#btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}#btns button{font-size:16px;padding:0 4px}#power{height:min(38vh,300px)}#pw{width:56px}}
-@media(max-height:520px){#power{height:42vh}#pad{width:68px;height:68px}}
+@media(max-width:700px){#top{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}#msg{grid-column:1/-1;grid-row:2;font-size:15px}.plq{padding:5px 9px}.plq:last-child{justify-self:stretch}.bi{width:16px;height:16px;line-height:16px;font-size:10px}.bi i{width:10px;height:10px;margin:3px;line-height:10px;font-size:9px}.row{gap:2px}#mini{bottom:176px}#chips button{font-size:15px;padding:0 9px}#low{right:84px;display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px;align-items:center}#spin{display:contents}#spin>div:last-child{order:3;grid-column:1/-1;display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:8px;padding:4px 10px}#spin input{width:auto;flex:1}#btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}#btns button{font-size:16px;padding:0 4px}#power{height:min(38vh,300px)}#pw{width:56px}#cams{bottom:calc(min(38vh,300px) + 52px);grid-template-columns:46px 46px}#btns #bnew{grid-column:1/-1}}
+@media(max-height:520px){#cams{bottom:auto;top:72px;grid-template-columns:repeat(3,48px);grid-auto-flow:row}#cams button{min-height:42px}#cams [data-cam=cue]{order:1}#cams [data-cam=side]{order:2}#cams [data-cam=top]{order:3}#cams [data-zoom]{order:4}#look{order:5}#power{height:42vh}#pad{width:68px;height:68px}}
 </style>
 </head>
 <body>
@@ -98,8 +99,9 @@ details{margin:0 0 14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
       <div id="pad" tabindex="0" role="group" aria-label="Cue tip position. Drag to add spin, double-click to centre."><div id="dot"></div></div>
       <div><label for="tilt">Cue tilt <output id="tiltv">0°</output></label><input type="range" id="tilt" min="0" max="60" value="0"><label id="spinv">Centre ball</label></div>
     </div>
-    <div id="btns"><button id="bview">Top view</button><button id="bguide">Guide: full</button><button id="bsound">Sound: on</button><button id="bnew">New game</button></div>
+    <div id="btns"><button id="bguide">Guide: full</button><button id="bsound">Sound: on</button><button id="bnew">New game</button></div>
   </div>
+  <div id="cams" role="group" aria-label="View"><button data-cam="cue" aria-pressed="true">Cue</button><button data-zoom="0.75" aria-label="Zoom in">+</button><button data-cam="side" aria-pressed="false">Side</button><button data-zoom="1.33" aria-label="Zoom out">−</button><button data-cam="top" aria-pressed="false">Top</button><button id="look" aria-pressed="false">Look</button></div>
   <div id="pw"><div id="power" tabindex="0" role="slider" aria-label="Shot power. Pull down and let go to shoot." aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div><div id="stick"></div></div><span class="cond" id="mph">Pull</span></div>
 </div>
 <div id="menu" role="dialog" aria-modal="true" aria-labelledby="mt"><div id="card">
@@ -119,9 +121,9 @@ details{margin:0 0 14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
   <button id="bback" style="width:100%;margin-top:8px">Back to the table</button>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="physics.js?1796934385"></script>
-<script src="rules.js?1796934385"></script>
-<script src="net.js?1796934385"></script>
-<script src="game.js?1796934385"></script>
+<script src="physics.js?1796934984"></script>
+<script src="rules.js?1796934984"></script>
+<script src="net.js?1796934984"></script>
+<script src="game.js?1796934984"></script>
 </body>
 </html>

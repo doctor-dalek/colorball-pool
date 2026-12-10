@@ -175,6 +175,7 @@ const PLAYS = { new: 'New felt is slick and fast: the ball slides, then rolls a 
 let g = Rules.fresh('r', 'cpu', 'medium'), pick = { mode: 'r', opp: 'medium', lv0: '1', lv1: '1', race: '12', table: 'pro', felt: 'mid' };
 const called = () => g.mode === 'c' || g.mode === 'r', setup = () => ({ lv: [+pick.lv0, +pick.lv1], pro: +pick.race, tb: { id: pick.table, f: pick.felt, s: Math.floor(Math.random() * 1000) } }), HOW = ['Calls colors', 'Calls pockets', 'Calls both balls'];
 let phase = 'aim', ang = 0, power = 0, tip = { a: 0, b: 0 }, tilt = 0, guide = 2, top = false, sound = true, dirty = true, before = [], msgFoul = false;
+let side = false, look = false, reframe = false, zm = 1, pan = { x: 0, y: 0 }, sYaw = 0, sPitch = 0.5, sDist = 2, camD = 2;
 let aimed = 0, sel = 0, pitch = 0.4, dist = 1.35, orbit = 0, topMemo = null, cpu = null, swing = null, acc = 0, seen = 0, slow = 0, lastV = 0;
 const falling = new Map(), maxV = 9.6;
 const speedOf = p => 0.15 + Math.pow(p, 1.8) * (maxV - 0.15);
@@ -233,7 +234,7 @@ function ballAt(x, y, reach) { // the ball nearest this point on the screen
 }
 function callUI() {
   if (comboing()) return comboUI();
-  const on = calling(), ids = on ? callBalls() : [], act = active(), turnDeg = top ? (innerWidth / innerHeight < 0.95 ? -90 : 0) : Math.round(ang / PI * 2) * 90 - 90;
+  const on = calling(), ids = on ? callBalls() : [], act = active(), turnDeg = top ? (innerWidth / innerHeight < 0.95 ? -90 : 0) : Math.round((side ? sYaw : ang) / PI * 2) * 90 - 90;
   const key = JSON.stringify([on, isAway(), ids, act, g.call, top, turnDeg, tray, g.lock, Rules.onTable(g.w)]); if (key === callKey) return; callKey = key;
   $('call').style.display = on ? '' : 'none'; $('mini').style.display = on && !top && !isAway() && !byColor() ? '' : 'none'; $('mini').style.transform = `rotate(${turnDeg}deg)`;
   $('chips').innerHTML = ids.length ? ids.map(i => { const c = g.call.find(q => q.id === i); return `<button data-b="${i}" aria-pressed="${i === act}" ${isAway() ? 'disabled' : ''}>${icons([i])} ${Rules.rogue(g, Rules.onTable(g.w), i) ? (g.mode === 'r' ? 'rock' : 'rogue') + (byColor() ? '' : ', ') : byColor() ? Rules.COLORS[Rules.color(i)] : ''}${byColor() ? (c || g.call.some(q => Rules.color(q.id) === Rules.color(i)) ? ', called' : '') : c ? POCKET[c.p] : 'no pocket'}</button>`; }).join('') : isAway() ? '' : '<span>Tap a ball to call it</span>';
@@ -258,7 +259,7 @@ function callPocket(p) {
 }
 function begin(n) { g = n; phase = g.over ? 'over' : 'aim'; cpu = swing = null; falling.clear(); msgFoul = false; orbit = 0; slow = acc = seen = 0; $('msg').style.visibility = ''; setTop(false); topMemo = null; resetShot(); ang = 0; hud(); prompt(); }
 function newGame() { if (net || ol) leave(); begin(Rules.fresh(pick.mode, pick.opp === '2p' ? '2p' : 'cpu', pick.opp, setup())); }
-function resetShot() { setPower(0); tip = { a: 0, b: 0 }; tilt = 0; sel = 0; tray = false; callKey = ''; $('tilt').value = 0; showSpin(); dirty = true; }
+function resetShot() { setPower(0); tip = { a: 0, b: 0 }; tilt = 0; sel = 0; tray = false; setLook(false); if (side) reframe = true; callKey = ''; $('tilt').value = 0; showSpin(); dirty = true; }
 function aimAtBest() { // start each turn facing the nearest legal ball
   const c = cueBall(), ids = Rules.targets(g); let best = null; for (const b of g.w.balls) if (b.on && ids.includes(b.id)) { const d = Math.hypot(b.x - c.x, b.y - c.y); if (!best || d < best.d) best = { d, b }; }
   if (best) ang = Math.atan2(best.b.y - c.y, best.b.x - c.x); dirty = true;
@@ -400,7 +401,17 @@ const want = { p: new T.Vector3(), q: new T.Quaternion() }, M = new T.Matrix4(),
 function camera(dt) {
   const W = innerWidth, H = innerHeight, port = W / H < 0.95, up = V(0, 1, 0), tgt = V(0, 0, 0), tf = Math.tan(cam.fov * PI / 360);
   if (top) {
-    const fw = Math.max(0.45, (W - (port ? 130 : 190)) / W), fh = Math.max(0.45, (H - (port ? 350 : 250)) / H), ex = (port ? HW : HL) + 0.16, ey = (port ? HL : HW) + 0.16, h = Math.max(ey / (tf * fh), ex / (tf * cam.aspect * fw)); want.p.set(0, h, 0); if (port) up.set(1, 0, 0); else up.set(0, 0, -1);
+    const fw = Math.max(0.45, (W - (port ? 130 : 190)) / W), fh = Math.max(0.45, (H - (port ? 350 : 250)) / H), ex = (port ? HW : HL) + 0.16, ey = (port ? HL : HW) + 0.16, h = Math.max(ey / (tf * fh), ex / (tf * cam.aspect * fw)); camD = h / zm; want.p.set(pan.x, camD, -pan.y); tgt.set(pan.x, 0, -pan.y); if (port) up.set(1, 0, 0); else up.set(0, 0, -1);
+  } else if (side) {
+    const far = (port ? 1.75 : 1.9) / (tf * Math.min(cam.aspect, 1.3)), roll = phase !== 'aim' && phase !== 'swing', c = cueBall();
+    if (reframe && !dirty) { // stand beside the shot: cue ball and target both in the picture
+      reframe = false; const gx = ghost.visible ? ghost.position.x : c.x + Math.cos(ang) * 0.8, gy = ghost.visible ? -ghost.position.z : c.y + Math.sin(ang) * 0.8;
+      pan.x = (c.x + gx) / 2; pan.y = (c.y + gy) / 2; sYaw = ang + PI / 2; if (Math.cos(sYaw) * pan.x + Math.sin(sYaw) * pan.y > 0) sYaw -= PI; sPitch = port ? 0.75 : 0.5; zm = 1;
+      sDist = Math.min(far, Math.max(1.3, (Math.hypot(gx - c.x, gy - c.y) / 2 + 0.35) / (tf * Math.min(cam.aspect, 1.3) * (port ? 0.62 : 0.8))));
+    }
+    camD = roll ? Math.max(sDist / zm, port ? far * 0.6 : far) : Math.min(far * 1.15, sDist / zm); const pt = sPitch, mpp = port ? 2 * camD * tf / H : 0, sr = 55 * mpp, sf = -55 * mpp / Math.sin(pt), px = (roll ? 0 : pan.x) + Math.sin(sYaw) * sr + Math.cos(sYaw) * sf, py = (roll ? 0 : pan.y) - Math.cos(sYaw) * sr + Math.sin(sYaw) * sf; // on an upright phone, keep the shot clear of the buttons
+    tgt.set(px, 0.02, -py);
+    want.p.set(px - Math.cos(sYaw) * Math.cos(pt) * camD, Math.sin(pt) * camD + 0.06, -(py - Math.sin(sYaw) * Math.cos(pt) * camD));
   } else {
     const c = cueBall(), roll = phase !== 'aim', yaw = ang + orbit, pt = roll ? Math.max(pitch, 0.5) : pitch, d = roll ? Math.max(dist, port ? 3 : 2.3) : dist, cx = c.on ? c.x : 0, cy = c.on ? c.y : 0, f = roll ? 0.35 : 1;
     tgt.set(cx * f + (roll ? 0 : Math.cos(yaw) * 0.3), 0.02, -(cy * f + (roll ? 0 : Math.sin(yaw) * 0.3)));
@@ -408,40 +419,57 @@ function camera(dt) {
   }
   brand.rotation.z = top && !port ? 0 : -PI / 2;
   M.lookAt(want.p, tgt, up); want.q.setFromRotationMatrix(M);
-  const k = first ? 1 : 1 - Math.exp(-dt * (drag ? 16 : phase === 'roll' ? 3 : 6)); cam.position.lerp(want.p, k); cam.quaternion.slerp(want.q, k); first = false;
+  const k = first ? 1 : 1 - Math.exp(-dt * (drag || ptrs.size ? 16 : phase === 'roll' ? 3 : 6)); cam.position.lerp(want.p, k); cam.quaternion.slerp(want.q, k); first = false;
 }
 let ratio = Math.min(devicePixelRatio || 1, 2);
 function resize() { const W = innerWidth, H = innerHeight; gl.setPixelRatio(ratio); gl.setSize(W, H, false); cam.aspect = W / H; cam.fov = W / H < 0.95 ? 54 : 42; cam.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
-function setTop(v) { top = v; callKey = ''; dirty = true; $('bview').textContent = v ? 'Cue view' : 'Top view'; }
+function setView(v) { top = v === 'top'; side = v === 'side'; zm = 1; pan = { x: 0, y: 0 }; orbit = 0; reframe = side; if (v === 'cue') { pitch = 0.4; dist = 1.35; } callKey = ''; dirty = true;
+  document.querySelectorAll('#cams [data-cam]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cam === v)); }
+function setTop(v) { setView(v ? 'top' : 'cue'); }
+function setLook(v) { look = v; $('look').setAttribute('aria-pressed', v); view.style.cursor = v ? 'move' : ''; }
+const keepPan = () => { const m = top ? Math.max(0, 1 - 1 / zm) : 1; pan.x = Math.max(-HL * m, Math.min(HL * m, pan.x)); pan.y = Math.max(-HW * m, Math.min(HW * m, pan.y)); };
+function lookBy(dx, dy, slide) { // move the camera, never the cue
+  if (top || (side && slide)) {
+    const mpp = 2 * camD * Math.tan(cam.fov * PI / 360) / innerHeight, port = innerWidth / innerHeight < 0.95;
+    if (top) { if (port) { pan.x += dy * mpp; pan.y += dx * mpp; } else { pan.x -= dx * mpp; pan.y += dy * mpp; } }
+    else { const f = dy * mpp / Math.max(0.35, Math.sin(sPitch)), r = -dx * mpp; pan.x += Math.sin(sYaw) * r + Math.cos(sYaw) * f; pan.y += -Math.cos(sYaw) * r + Math.sin(sYaw) * f; }
+    keepPan();
+  } else if (side) { sYaw -= dx * 0.005; sPitch = clampP(sPitch + dy * 0.004); callKey = ''; dirty = true; }
+  else { orbit -= dx * 0.005; pitch = clampP(pitch + dy * 0.004); }
+}
 // ---------------------------------------------------------------- input
-const ray = new T.Raycaster(), plane = new T.Plane(V(0, 1, 0), -R), hitP = V(0, 0, 0), view = $('view'); let drag = null; const ptrs = new Map(); let pinch = 0;
+const ray = new T.Raycaster(), plane = new T.Plane(V(0, 1, 0), -R), hitP = V(0, 0, 0), view = $('view'); let drag = null; const ptrs = new Map(); let pinch = 0, mid = null;
 function ground(e) { ray.setFromCamera({ x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 }, cam); return ray.ray.intersectPlane(plane, hitP) ? { x: hitP.x, y: -hitP.z } : null; }
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 view.addEventListener('pointerdown', e => {
   audio(); view.focus({ preventScroll: true }); try { view.setPointerCapture(e.pointerId); } catch (x) {} ptrs.set(e.pointerId, e);
-  if (ptrs.size > 1) { drag = null; pinch = 0; return; }
-  const p = ground(e), c = cueBall(), place = canAim() && g.inHand && p && Math.hypot(p.x - c.x, p.y - c.y) < (top ? 0.12 : 0.09);
-  drag = { x: e.clientX, y: e.clientY, moved: 0, t0: e.timeStamp, t: e.timeStamp, v: 0, place, a: p ? Math.atan2(p.y - c.y, p.x - c.x) : 0 };
+  if (ptrs.size > 1) { drag = null; pinch = 0; mid = null; return; }
+  const p = ground(e), c = cueBall(), looking = look || e.button === 2, place = !looking && canAim() && g.inHand && p && Math.hypot(p.x - c.x, p.y - c.y) < (top ? 0.12 : 0.09);
+  drag = { x: e.clientX, y: e.clientY, moved: 0, t0: e.timeStamp, t: e.timeStamp, v: 0, looking, place, a: p ? Math.atan2(p.y - c.y, p.x - c.x) : 0 };
 });
 view.addEventListener('pointermove', e => {
   if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, e);
-  if (ptrs.size > 1) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) zoom(pinch / d); pinch = d; return; }
+  if (ptrs.size > 1) { const [a, b] = [...ptrs.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); const m = { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 }; if (pinch) { zoom(pinch / d, m); lookBy(m.clientX - mid.clientX, m.clientY - mid.clientY, true); } pinch = d; mid = m; return; }
   if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
   if (drag.place) { const p = ground(e); if (p) { const c = cueBall(), lim = R + 0.001, x = Math.max(-HL + lim, Math.min(g.kitchen ? -HL / 2 : HL - lim, p.x)), y = Math.max(-HW + lim, Math.min(HW - lim, p.y)); if (Rules.free(g.w, x, y, 0)) { c.x = x; c.y = y; dirty = true; } } return; }
   if (drag.moved < 4) return;
+  if (drag.looking) return lookBy(dx, dy, false);
   // slow drags turn the cue finely, quick swipes turn it fast; a mostly up-and-down drag only tilts the camera
   const px = Math.hypot(dx, dy), ms = Math.max(4, e.timeStamp - drag.t); drag.t = e.timeStamp; drag.v += (px / ms - drag.v) * 0.35;
-  const q = Math.max(0, Math.min(1, (drag.v - 0.15) / 1.15)), gain = (0.2 + 0.8 * q * q * (3 - 2 * q)) * (e.shiftKey ? 0.3 : 1);
-  if (!canAim()) { orbit += dx * 0.005; if (!top) pitch = clampP(pitch + dy * 0.004); return; }
-  if (top) { const p = ground(e), c = cueBall(); if (p) { const a = Math.atan2(p.y - c.y, p.x - c.x); ang += wrap(a - drag.a) * gain * Math.min(1, Math.hypot(p.x - c.x, p.y - c.y) / 0.5); drag.a = a; } }
-  else { if (Math.abs(dy) < Math.abs(dx) * 2.5) ang -= dx * 0.0022 * gain; pitch = clampP(pitch + dy * 0.004); }
+  const q = Math.max(0, Math.min(1, (drag.v - 0.1) / 0.8)), gain = (0.36 + 0.64 * q * q * (3 - 2 * q)) * (e.shiftKey ? 0.3 : 1);
+  if (!canAim()) return lookBy(dx, dy, false);
+  if (top || side) { const p = ground(e), c = cueBall(); if (p) { const a = Math.atan2(p.y - c.y, p.x - c.x); ang += wrap(a - drag.a) * gain * (side ? 0.4 : 1) * Math.min(1, Math.hypot(p.x - c.x, p.y - c.y) / 0.5); drag.a = a; } }
+  else { if (Math.abs(dy) < Math.abs(dx) * 2.5) ang -= dx * 0.0025 * gain; pitch = clampP(pitch + dy * 0.004); }
   dirty = true;
 });
-const clampP = p => Math.max(0.1, Math.min(1.35, p)), zoom = f => { dist = Math.max(0.55, Math.min(3, dist * f)); };
-const up = e => { ptrs.delete(e.pointerId); pinch = 0; if (e.type === 'pointerup' && drag && !drag.place && drag.moved < 4 && e.timeStamp - drag.t0 < 300 && canAim()) { const p = ground(e), c = cueBall(), pk = p && calling() ? pockets.findIndex(q => Math.hypot(q.x - p.x, q.y - p.y) < 0.11) : -1; const bl = calling() ? ballAt(e.clientX, e.clientY, pk >= 0 ? 14 : 26) : null; if (bl && bl.id !== sel) selectBall(bl.id); else if (pk >= 0) callPocket(pk); else if (p && Math.abs(p.x) < HL + 0.1 && Math.abs(p.y) < HW + 0.1 && Math.hypot(p.x - c.x, p.y - c.y) > 0.06) { ang = Math.atan2(p.y - c.y, p.x - c.x); dirty = true; } } drag = null; };
+const clampP = p => Math.max(0.1, Math.min(1.35, p)), zoom = (f, e) => {
+  if (!top && !side) { dist = Math.max(0.4, Math.min(3.5, dist * f)); return; }
+  const was = zm; zm = Math.max(top ? 1 : 0.4, Math.min(top ? 4 : 3, zm / f)); const p = e && zm > was ? ground(e) : null; if (p && Math.abs(p.x) < HL + 0.2 && Math.abs(p.y) < HW + 0.2) { const k = 1 - was / zm; pan.x += (p.x - pan.x) * k; pan.y += (p.y - pan.y) * k; } keepPan(); };
+const up = e => { ptrs.delete(e.pointerId); pinch = 0; if (e.type === 'pointerup' && drag && !drag.looking && !drag.place && drag.moved < 4 && e.timeStamp - drag.t0 < 300 && canAim()) { const p = ground(e), c = cueBall(), pk = p && calling() ? pockets.findIndex(q => Math.hypot(q.x - p.x, q.y - p.y) < 0.11) : -1; const bl = calling() ? ballAt(e.clientX, e.clientY, pk >= 0 ? 14 : 26) : null; if (bl && bl.id !== sel) selectBall(bl.id); else if (pk >= 0) callPocket(pk); else if (p && Math.abs(p.x) < HL + 0.1 && Math.abs(p.y) < HW + 0.1 && Math.hypot(p.x - c.x, p.y - c.y) > 0.06) { ang = Math.atan2(p.y - c.y, p.x - c.x); dirty = true; } } drag = null; };
 view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
-view.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
+view.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.003), e); }, { passive: false });
+view.addEventListener('contextmenu', e => e.preventDefault());
 function setPower(p) { power = p; $('fill').style.clipPath = `inset(0 0 ${100 - p * 100}% 0)`; $('stick').style.top = p * 100 + '%'; $('mph').textContent = p > 0.02 ? (speedOf(p) * 2.237).toFixed(1) + ' mph' : 'Pull'; $('power').setAttribute('aria-valuenow', Math.round(p * 100)); dirty = true; }
 function release() { if (power > 0.02 && canAim() && byColor() && calling() && !g.call.length) { const id = active(); if (id) g.call = [{ id, p: -1 }]; }
   const short = calling() && (!g.call.length || (g.mode === 'r' && g.lv[g.turn] === 2 && !g.lock && callBalls().some(i => !g.call.some(c => c.id === i))));
@@ -458,7 +486,7 @@ function showSpin() { $('dot').style.transform = `translate(${tip.a * 88}px,${-t
   pad.addEventListener('keydown', e => { const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (k && canAim()) { e.preventDefault(); e.stopPropagation(); let a = tip.a + k[0] * 0.05, b = tip.b + k[1] * 0.05; if (Math.hypot(a, b) <= 0.501) tipTo(a, b); } }); }
 function tipTo(a, b) { const s = $('pad').clientWidth / 88; tip = { a, b }; showSpin(); $('dot').style.transform = `translate(${a * 44 * s}px,${-b * 44 * s}px)`; dirty = true; }
 $('tilt').addEventListener('input', e => { if (canAim()) { tilt = e.target.value * PI / 180; dirty = true; } else e.target.value = tilt * 180 / PI; showSpin(); tipTo(tip.a, tip.b); });
-$('bview').onclick = () => setTop(!top); $('bguide').onclick = () => { guide = (guide + 2) % 3; $('bguide').textContent = 'Guide: ' + ['off', 'short', 'full'][guide]; dirty = true; };
+$('cams').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.cam) { setView(b.dataset.cam); setLook(false); } else if (b.dataset.zoom) zoom(+b.dataset.zoom); else setLook(!look); }; $('bguide').onclick = () => { guide = (guide + 2) % 3; $('bguide').textContent = 'Guide: ' + ['off', 'short', 'full'][guide]; dirty = true; };
 $('bsound').onclick = () => { sound = !sound; $('bsound').textContent = 'Sound: ' + (sound ? 'on' : 'off'); };
 document.querySelectorAll('#mini button').forEach(b => b.onclick = () => callPocket(+b.dataset.p));
 $('chips').onclick = e => { const b = e.target.closest('button'); if (!b || !canAim()) return; if (b.dataset.pick) { tray = !tray; callKey = ''; callUI(); } else if (comboing()) selectCombo(+b.dataset.b); else selectBall(+b.dataset.b); };
@@ -469,7 +497,7 @@ $('bnew').onclick = () => menu(true); $('bback').onclick = () => menu(false); $(
 addEventListener('hashchange', () => { invite = inviteId(); if (invite && !net) { pick.opp = 'net'; menu(true); pump(); } });
 addEventListener('keydown', e => {
   if (e.key === 'Escape') return menu(false); if (e.target.matches('input,button') || !canAim()) return; const s = e.shiftKey ? 0.0004 : 0.002;
-  if (e.key === 'ArrowLeft') ang += s; else if (e.key === 'ArrowRight') ang -= s; else if (e.key === 'ArrowUp') setPower(Math.min(1, power + 0.02)); else if (e.key === 'ArrowDown') setPower(Math.max(0, power - 0.02)); else if (e.key === ' ' && !e.repeat) release(); else if (e.key === 'v') setTop(!top); else return; e.preventDefault(); dirty = true;
+  if (e.key === 'ArrowLeft') ang += s; else if (e.key === 'ArrowRight') ang -= s; else if (e.key === 'ArrowUp') setPower(Math.min(1, power + 0.02)); else if (e.key === 'ArrowDown') setPower(Math.max(0, power - 0.02)); else if (e.key === ' ' && !e.repeat) release(); else if (e.key === 'v') setView(top ? 'cue' : side ? 'top' : 'side'); else return; e.preventDefault(); dirty = true;
 });
 // ---------------------------------------------------------------- sound
 let ac = null, noise = null;
