@@ -460,7 +460,7 @@ view.addEventListener('pointermove', e => {
   const q = Math.max(0, Math.min(1, (drag.v - 0.1) / 0.8)), gain = (0.36 + 0.64 * q * q * (3 - 2 * q)) * (e.shiftKey ? 0.3 : 1);
   if (!canAim()) return lookBy(dx, dy, false);
   if (top || side) { const p = ground(e), c = cueBall(); if (p) { const a = Math.atan2(p.y - c.y, p.x - c.x); ang += wrap(a - drag.a) * gain * (side ? 0.4 : 1) * Math.min(1, Math.hypot(p.x - c.x, p.y - c.y) / 0.5); drag.a = a; } }
-  else { if (Math.abs(dy) < Math.abs(dx) * 2.5) ang -= dx * 0.0025 * gain; pitch = clampP(pitch + dy * 0.004); }
+  else { if (Math.abs(dy) < Math.abs(dx) * 2.5) ang -= dx * (e.shiftKey ? 0.0005 : 0.0016 + 0.0019 * Math.min(1, Math.max(0, (drag.v - 0.1) / 0.6))); pitch = clampP(pitch + dy * 0.004); }
   dirty = true;
 });
 const clampP = p => Math.max(0.1, Math.min(1.35, p)), zoom = (f, e) => {
