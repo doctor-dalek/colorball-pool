@@ -82,7 +82,19 @@ details{margin:0 0 14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 @media(max-width:480px){.opt.two{grid-template-columns:1fr 1fr}#card h1{font-size:30px}#card h1 svg{width:56px;height:51px}#card{padding:18px 20px}#start{margin:0 -20px;padding:10px 20px}#card button{min-height:42px}fieldset{margin-bottom:10px}}
 @media(max-width:700px){#top{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}#msg{grid-column:1/-1;grid-row:2;font-size:15px}.plq{padding:5px 9px}.plq:last-child{justify-self:stretch}.bi{width:16px;height:16px;line-height:16px;font-size:10px}.bi i{width:10px;height:10px;margin:3px;line-height:10px;font-size:9px}.row{gap:2px}#mini{bottom:176px}#chips button{font-size:15px;padding:0 9px}#low{right:84px;display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px;align-items:center}#spin{display:contents}#spin>div:last-child{order:3;grid-column:1/-1;display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:8px;padding:4px 10px}#spin input{width:auto;flex:1}#btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}#btns button{font-size:16px;padding:0 4px}#power{height:min(38vh,300px)}#pw{width:56px}#cams{bottom:calc(min(38vh,300px) + 52px);grid-template-columns:46px 46px}#btns #bnew{grid-column:1/-1}}
 @media(max-height:520px){#cams{bottom:auto;top:72px;grid-template-columns:repeat(3,48px);grid-auto-flow:row}#cams button{min-height:42px}#cams [data-cam=cue]{order:1}#cams [data-cam=side]{order:2}#cams [data-cam=top]{order:3}#cams [data-zoom]{order:4}#look{order:5}#power{height:42vh}#pad{width:68px;height:68px}}
-#call{position:relative;z-index:2}#hud.picking #cams,#hud.picking #mini{display:none!important}
+#tog{order:9;flex-basis:100%;grid-column:1/-1;display:flex;gap:8px;align-items:center}
+#bspin{width:52px;height:52px;padding:0;border-radius:50%;background:radial-gradient(circle at 36% 30%,#fff,#f1e8d4 48%,#b6a88d 100%);display:grid;place-items:center}#bspin i{width:12px;height:12px;border-radius:50%;background:#1b76a6}#bspin.set{box-shadow:0 0 0 3px var(--blue)}
+#bcams{position:absolute;right:max(16px,env(safe-area-inset-right));width:64px;padding:0;bottom:calc(min(46vh,380px) + 56px)}
+#hud:not(.p-spin) #spin,#hud:not(.p-spin) #spin>*,#hud:not(.p-more) #btns,#hud:not(.p-cams) #cams,#hud.p-cams #bcams{display:none!important}
+#hud.p-more #btns{grid-column:1/-1}
+#low,#cams,#bcams,#call,#mini,#msg,.plq,#pw{transition:opacity .25s,visibility .25s}
+#msg.old,#hud.quiet #low,#hud.quiet #cams,#hud.quiet #bcams,#hud.quiet #call,#hud.quiet #mini,#hud.quiet #msg,#hud.away #bspin,#hud.away #pw{opacity:0;visibility:hidden}
+#hud.quiet .plq{opacity:.55}
+@media(prefers-reduced-motion:reduce){#hud *{transition:none!important}}
+@media(max-width:700px){#bcams{width:56px;bottom:calc(min(38vh,300px) + 52px)}}
+@media(max-height:520px){#bcams{bottom:auto;top:82px}#cams{top:82px}}
+@media(max-width:700px) and (max-height:700px) and (orientation:portrait){#bcams{bottom:calc(30vh + 48px)}}
+#call{position:relative;z-index:2}#hud.picking #cams,#hud.picking #bcams,#hud.picking #mini,#hud.p-spin #mini,#hud.p-more #mini{display:none!important}
 @media(max-width:700px) and (max-height:700px) and (orientation:portrait){#power{height:30vh}#cams{bottom:calc(30vh + 48px)}#cams button{min-height:40px}}
 </style>
 </head>
@@ -101,8 +113,10 @@ details{margin:0 0 14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
       <div id="pad" tabindex="0" role="group" aria-label="Cue tip position. Drag to add spin, double-click to centre."><div id="dot"></div></div>
       <div><label for="tilt">Cue tilt <output id="tiltv">0°</output></label><input type="range" id="tilt" min="0" max="60" value="0"><label id="spinv">Centre ball</label></div>
     </div>
+    <div id="tog"><button id="bspin" aria-expanded="false" aria-label="Cue spin and tilt"><i></i></button><button id="bmore" aria-expanded="false">Menu</button></div>
     <div id="btns"><button id="bguide">Guide: full</button><button id="bsound">Sound: on</button><button id="bnew">New game</button></div>
   </div>
+  <button id="bcams" aria-expanded="false">View</button>
   <div id="cams" role="group" aria-label="View"><button data-cam="cue" aria-pressed="true">Cue</button><button data-zoom="0.75" aria-label="Zoom in">+</button><button data-cam="side" aria-pressed="false">Side</button><button data-zoom="1.33" aria-label="Zoom out">−</button><button data-cam="top" aria-pressed="false">Top</button><button id="look" aria-pressed="false">Look</button></div>
   <div id="pw"><div id="power" tabindex="0" role="slider" aria-label="Shot power. Pull down and let go to shoot." aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div><div id="stick"></div></div><span class="cond" id="mph">Pull</span></div>
 </div>
@@ -123,9 +137,9 @@ details{margin:0 0 14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
   <button id="bback" style="width:100%;margin-top:8px">Back to the table</button>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="physics.js?1796936922"></script>
-<script src="rules.js?1796936922"></script>
-<script src="net.js?1796936922"></script>
-<script src="game.js?1796936922"></script>
+<script src="physics.js?1796940261"></script>
+<script src="rules.js?1796940261"></script>
+<script src="net.js?1796940261"></script>
+<script src="game.js?1796940261"></script>
 </body>
 </html>

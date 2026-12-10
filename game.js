@@ -197,7 +197,15 @@ function hud() {
     else if (!g.broken && g.mode !== 'p') h = g.turn === t ? 'To break' : 'Waiting'; el.children[1].innerHTML = h;
   }
 }
-function say(s, foul) { $('msg').textContent = s; $('msg').classList.toggle('foul', !!foul); }
+let msgT = 0, panel = '', panelT = 0, wantPad = false;
+const HOLD = { spin: 12000, more: 8000, cams: 6000 };
+function fadeMsg() { clearTimeout(msgT); $('msg').classList.remove('old'); msgT = setTimeout(() => { if (g.over || (g.inHand && !isAway())) fadeMsg(); else $('msg').classList.add('old'); }, 6000); }
+function openPanel(p) { // one drawer open at a time; it closes itself when left alone
+  if (p !== panel) { panel = p; for (const k of ['spin', 'more', 'cams']) { $('hud').classList.toggle('p-' + k, p === k); $('b' + k).setAttribute('aria-expanded', p === k); } }
+  clearTimeout(panelT); if (p) panelT = setTimeout(() => { if (p === 'cams' && look) openPanel(p); else openPanel(''); }, HOLD[p]); }
+function tidy() { // clear the screen while a shot is being lined up or played
+  const away = isAway() && !g.over, c = $('hud').classList; c.toggle('quiet', phase === 'roll' || (phase === 'swing' && !away) || (phase === 'aim' && (power > 0.02 || !!(drag && drag.moved > 6)))); c.toggle('away', away); }
+function say(s, foul) { fadeMsg(); $('msg').textContent = s; $('msg').classList.toggle('foul', !!foul); }
 function prompt(prefix) {
   const me = g.opp === 'cpu' && g.mode !== 'p' ? (isCpu() ? 'Computer' : 'You') : name(g.turn); let s;
   if (isCpu()) s = 'Computer is lining up a shot';
@@ -225,7 +233,7 @@ function selectBall(id) { // call this ball, whatever the cue ball is aimed at
   if (!calling() || isAway()) return; const legal = Rules.targets({ ...g, call: [] });
   if (g.lock) return say('Your call stands: ' + callText(), true);
   if (!legal.includes(id)) { if (g.mode === 'r' && g.chain) say('Finish the other ' + Rules.COLORS[g.chain] + ' first', true); return; }
-  sel = id; tray = false; if (byColor()) g.call = [{ id, p: -1 }]; else if (g.call.length && Rules.color(g.call[0].id) !== Rules.color(id)) g.call = [];
+  if (sel === id || g.call.some(c => c.id === id)) wantPad = true; sel = id; tray = false; if (byColor()) g.call = [{ id, p: -1 }]; else if (g.call.length && Rules.color(g.call[0].id) !== Rules.color(id)) g.call = [];
   dirty = true; callKey = ''; callUI(); say(byColor() ? `Calling ${Rules.COLORS[Rules.color(id)]}. Hit it straight or off another ball` : `Calling the ${id}. Tap its pocket, then aim at any ball`);
 }
 function ballAt(x, y, reach) { // the ball nearest this point on the screen
@@ -236,8 +244,8 @@ function callUI() {
   $('hud').classList.toggle('picking', tray && (calling() || comboing()) && !isAway()); // the ball list gets the screen to itself
   if (comboing()) return comboUI();
   const on = calling(), ids = on ? callBalls() : [], act = active(), turnDeg = top ? (innerWidth / innerHeight < 0.95 ? -90 : 0) : Math.round((side ? sYaw : ang) / PI * 2) * 90 - 90;
-  const key = JSON.stringify([on, isAway(), ids, act, g.call, top, turnDeg, tray, g.lock, Rules.onTable(g.w)]); if (key === callKey) return; callKey = key;
-  $('call').style.display = on ? '' : 'none'; $('mini').style.display = on && !top && !isAway() && !byColor() ? '' : 'none'; $('mini').style.transform = `rotate(${turnDeg}deg)`;
+  const key = JSON.stringify([on, isAway(), ids, act, g.call, top, turnDeg, tray, wantPad, g.lock, Rules.onTable(g.w)]); if (key === callKey) return; callKey = key;
+  $('call').style.display = on ? '' : 'none'; const need = !g.call.length || (g.mode === 'r' && g.lv[g.turn] === 2 && !g.lock && ids.some(i => !g.call.some(c => c.id === i))); $('mini').style.display = on && (need || wantPad) && !g.lock && !top && !isAway() && !byColor() ? '' : 'none'; $('mini').style.transform = `rotate(${turnDeg}deg)`;
   $('chips').innerHTML = ids.length ? ids.map(i => { const c = g.call.find(q => q.id === i); return `<button data-b="${i}" aria-pressed="${i === act}" ${isAway() ? 'disabled' : ''}>${icons([i])} ${Rules.rogue(g, Rules.onTable(g.w), i) ? (g.mode === 'r' ? 'rock' : 'rogue') + (byColor() ? '' : ', ') : byColor() ? Rules.COLORS[Rules.color(i)] : ''}${byColor() ? (c || g.call.some(q => Rules.color(q.id) === Rules.color(i)) ? ', called' : '') : c ? POCKET[c.p] : 'no pocket'}</button>`; }).join('') : isAway() ? '' : '<span>Tap a ball to call it</span>';
   if (on && !isAway() && !g.lock && !(g.mode === 'r' && g.chain)) $('chips').insertAdjacentHTML('beforeend', `<button data-pick="1" aria-expanded="${tray}">${tray ? 'Close' : 'Pick a ball'}</button>` + (tray ? `<div id="tray">${Rules.targets({ ...g, call: [] }).sort((a, b) => Rules.color(a) - Rules.color(b) || a - b).map(i => `<button data-b="${i}" aria-label="Call the ${i}" aria-pressed="${i === act}">${icons([i])}</button>`).join('')}</div>` : ''));
   document.querySelectorAll('#mini button').forEach(b => { const c = g.call.filter(q => q.p === +b.dataset.p); b.style.background = c.length ? hue(c[0].id) : ''; b.classList.toggle('set', !!c.length); });
@@ -254,13 +262,13 @@ function selectCombo(id) { // tap the called ball again to take the call back
 }
 function callPocket(p) {
   if (!calling() || isAway() || byColor()) return; if (g.lock) return say('Your call stands: the ' + g.call.map(c => c.id + ' in the ' + POCKET[c.p]).join(' and '), true); const id = active(); if (!id) return say('Tap the ball you want first, then its pocket', true);
-  const old = g.call.find(c => c.id === id); g.call = g.mode === 'r' && g.lv[g.turn] === 1 ? [] : g.call.filter(c => c.id !== id); if (!old || old.p !== p) g.call.push({ id, p });
+  const old = g.call.find(c => c.id === id); g.call = g.mode === 'r' && g.lv[g.turn] === 1 ? [] : g.call.filter(c => c.id !== id); if (!old || old.p !== p) g.call.push({ id, p }); wantPad = false;
   const other = callBalls().find(i => !g.call.some(c => c.id === i)), pro = g.mode === 'r' && g.lv[g.turn] === 2; if (pro && other) sel = other; dirty = true; callKey = ''; callUI();
   say(!g.call.length ? 'Call your shot: tap a pocket' : pro && other ? `Now tap a pocket for the ${other}` : 'Called. Pull the cue to shoot' + (g.mode === 'c' && g.call.length === 1 && other ? `, or tap the ${other} to call it too` : ''));
 }
 function begin(n) { g = n; phase = g.over ? 'over' : 'aim'; cpu = swing = null; falling.clear(); msgFoul = false; orbit = 0; slow = acc = seen = 0; $('msg').style.visibility = ''; setTop(false); topMemo = null; resetShot(); ang = 0; hud(); prompt(); }
 function newGame() { if (net || ol) leave(); begin(Rules.fresh(pick.mode, pick.opp === '2p' ? '2p' : 'cpu', pick.opp, setup())); }
-function resetShot() { setPower(0); tip = { a: 0, b: 0 }; tilt = 0; sel = 0; tray = false; if (side && !held) reframe = true; callKey = ''; $('tilt').value = 0; showSpin(); dirty = true; }
+function resetShot() { setPower(0); tip = { a: 0, b: 0 }; tilt = 0; sel = 0; tray = wantPad = false; if (side && !held) reframe = true; callKey = ''; $('tilt').value = 0; showSpin(); dirty = true; }
 function aimAtBest() { // start each turn facing the nearest legal ball
   const c = cueBall(), ids = Rules.targets(g); let best = null; for (const b of g.w.balls) if (b.on && ids.includes(b.id)) { const d = Math.hypot(b.x - c.x, b.y - c.y); if (!best || d < best.d) best = { d, b }; }
   if (best) ang = Math.atan2(best.b.y - c.y, best.b.x - c.x); dirty = true;
@@ -445,6 +453,7 @@ const ray = new T.Raycaster(), plane = new T.Plane(V(0, 1, 0), -R), hitP = V(0, 
 function ground(e) { ray.setFromCamera({ x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 }, cam); return ray.ray.intersectPlane(plane, hitP) ? { x: hitP.x, y: -hitP.z } : null; }
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 view.addEventListener('pointerdown', e => {
+  if (!(panel === 'cams' && look)) openPanel('');
   audio(); view.focus({ preventScroll: true }); try { view.setPointerCapture(e.pointerId); } catch (x) {} ptrs.set(e.pointerId, e);
   if (ptrs.size > 1) { drag = null; pinch = 0; mid = null; return; }
   const p = ground(e), c = cueBall(), looking = look || e.button === 2, place = !looking && canAim() && g.inHand && p && Math.hypot(p.x - c.x, p.y - c.y) < (top ? 0.12 : 0.09);
@@ -481,7 +490,7 @@ function release() { if (power > 0.02 && canAim() && byColor() && calling() && !
   pw.addEventListener('pointerdown', e => { audio(); if (!canAim()) return; pw.setPointerCapture(e.pointerId); y0 = e.clientY; setPower(0); });
   pw.addEventListener('pointermove', e => { if (y0 !== null) setPower(Math.max(0, Math.min(1, (e.clientY - y0) / (pw.clientHeight * 0.8)))); });
   pw.addEventListener('pointerup', () => { if (y0 !== null) { y0 = null; release(); } }); pw.addEventListener('pointercancel', () => { y0 = null; setPower(0); }); }
-function showSpin() { $('dot').style.transform = `translate(${tip.a * 88}px,${-tip.b * 88}px)`; $('tiltv').textContent = Math.round(tilt * 180 / PI) + '°';
+function showSpin() { $('bspin').firstChild.style.transform = `translate(${tip.a * 30}px,${-tip.b * 30}px)`; $('bspin').classList.toggle('set', !!(tip.a || tip.b || tilt)); $('dot').style.transform = `translate(${tip.a * 88}px,${-tip.b * 88}px)`; $('tiltv').textContent = Math.round(tilt * 180 / PI) + '°';
   const n = []; if (tip.b > 0.06) n.push('Follow'); if (tip.b < -0.06) n.push('Draw'); if (tip.a < -0.06) n.push('left'); if (tip.a > 0.06) n.push('right'); $('spinv').textContent = n.length ? n.join(' ').replace(/^./, s => s.toUpperCase()) : 'Centre ball'; }
 { const pad = $('pad'), set = e => { const b = pad.getBoundingClientRect(); let x = (e.clientX - b.left) / b.width * 2 - 1, y = 1 - (e.clientY - b.top) / b.height * 2; const l = Math.hypot(x, y); if (l > 0.5) { x *= 0.5 / l; y *= 0.5 / l; } tipTo(x, y); };
   pad.addEventListener('pointerdown', e => { if (!canAim()) return; pad.setPointerCapture(e.pointerId); set(e); }); pad.addEventListener('pointermove', e => { if (pad.hasPointerCapture(e.pointerId) && canAim()) set(e); }); pad.addEventListener('dblclick', () => tipTo(0, 0));
@@ -490,6 +499,7 @@ function tipTo(a, b) { const s = $('pad').clientWidth / 88; tip = { a, b }; show
 $('tilt').addEventListener('input', e => { if (canAim()) { tilt = e.target.value * PI / 180; dirty = true; } else e.target.value = tilt * 180 / PI; showSpin(); tipTo(tip.a, tip.b); });
 { let t = 0; const stop = () => { clearInterval(t); t = 0; }; // hold + or − to keep zooming
   document.querySelectorAll('#cams [data-zoom]').forEach(b => { const f = +b.dataset.zoom < 1 ? 1 / 1.022 : 1.022; b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} stop(); let n = 0; t = setInterval(() => { if (n++ < 400) zoom(f); else stop(); }, 16); for (let i = 0; i < 5; i++) zoom(f); }); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture', 'contextmenu']) b.addEventListener(k, stop); }); addEventListener('blur', stop); }
+for (const k of ['spin', 'more', 'cams']) { $('b' + k).onclick = () => openPanel(panel === k ? '' : k); for (const ev of ['pointerdown', 'input', 'keydown']) $(k === 'more' ? 'btns' : k).addEventListener(ev, () => openPanel(k)); }
 $('cams').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.cam) { setView(b.dataset.cam); setLook(false); } else if (b.dataset.zoom) { if (!e.detail) zoom(+b.dataset.zoom); } else setLook(!look); }; $('bguide').onclick = () => { guide = (guide + 2) % 3; $('bguide').textContent = 'Guide: ' + ['off', 'short', 'full'][guide]; dirty = true; };
 $('bsound').onclick = () => { sound = !sound; $('bsound').textContent = 'Sound: ' + (sound ? 'on' : 'off'); };
 document.querySelectorAll('#mini button').forEach(b => b.onclick = () => callPocket(+b.dataset.p));
@@ -520,7 +530,7 @@ function runCpu(dt) {
 }
 let pull = 0;
 function frame(dt) {
-  applyTable();
+  applyTable(); tidy();
   if (net) netFrame(dt);
   if (phase === 'aim' && isCpu() && !$('menu').classList.contains('show')) runCpu(dt);
   if (phase === 'aim') pull = power * 0.3;
