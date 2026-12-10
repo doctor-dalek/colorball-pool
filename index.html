@@ -82,6 +82,15 @@ details{margin:0 0 14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 @media(max-width:480px){.opt.two{grid-template-columns:1fr 1fr}#card h1{font-size:30px}#card h1 svg{width:56px;height:51px}#card{padding:18px 20px}#start{margin:0 -20px;padding:10px 20px}#card button{min-height:42px}fieldset{margin-bottom:10px}}
 @media(max-width:700px){#top{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}#msg{grid-column:1/-1;grid-row:2;font-size:15px}.plq{padding:5px 9px}.plq:last-child{justify-self:stretch}.bi{width:16px;height:16px;line-height:16px;font-size:10px}.bi i{width:10px;height:10px;margin:3px;line-height:10px;font-size:9px}.row{gap:2px}#mini{bottom:176px}#chips button{font-size:15px;padding:0 9px}#low{right:84px;display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px;align-items:center}#spin{display:contents}#spin>div:last-child{order:3;grid-column:1/-1;display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:8px;padding:4px 10px}#spin input{width:auto;flex:1}#btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}#btns button{font-size:16px;padding:0 4px}#power{height:min(38vh,300px)}#pw{width:56px}#cams{bottom:calc(min(38vh,300px) + 52px);grid-template-columns:46px 46px}#btns #bnew{grid-column:1/-1}}
 @media(max-height:520px){#cams{bottom:auto;top:72px;grid-template-columns:repeat(3,48px);grid-auto-flow:row}#cams button{min-height:42px}#cams [data-cam=cue]{order:1}#cams [data-cam=side]{order:2}#cams [data-cam=top]{order:3}#cams [data-zoom]{order:4}#look{order:5}#power{height:42vh}#pad{width:68px;height:68px}}
+#stats{position:absolute;z-index:3;pointer-events:auto;top:76px;left:50%;transform:translateX(-50%);width:min(460px,calc(100% - 32px));max-height:calc(100% - 152px);overflow:auto;background:#17110f;border:1px solid var(--edge);border-radius:12px;padding:10px 12px 12px;touch-action:pan-x pan-y;transition:opacity .25s,visibility .25s}
+#hud.quiet #stats{opacity:0;visibility:hidden}
+#sth{display:flex;justify-content:space-between;align-items:center;font-size:19px}#sth button{font-size:16px}
+#stc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 10px;text-align:center;font-size:14px;color:var(--dim)}#stc b{display:block;font-size:26px;line-height:1.1;color:#8df35a;font-variant-numeric:tabular-nums}
+#stats table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}#stats th,#stats td{height:28px;padding:0 6px;text-align:center;font-weight:500}
+#sheet{overflow-x:auto;background:#0b0807;border-radius:8px;margin-bottom:8px}#sheet td,#sheet th{min-width:34px;border-left:1px solid #fff2}#sheet td{color:#8df35a;font-weight:700}#sheet td.foul{color:#ff8d78}#sheet td.now{background:#ffe84d;color:#17130a}
+#stats tr>:first-child{text-align:left;white-space:nowrap}#sheet tr>:first-child{position:sticky;left:0;background:#17110f;color:#ffe84d;max-width:96px;overflow:hidden;text-overflow:ellipsis;border:0}#stats thead th{color:var(--dim)}#sums tbody tr{border-top:1px solid #fff2}#sums tbody th{color:var(--dim)}
+#bstat{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:16px;padding:0 10px}#bmore{font-size:16px;padding:0 12px}
+@media(max-height:520px){#stats{top:8px;max-height:calc(100% - 80px)}}
 #tog{order:9;flex-basis:100%;grid-column:1/-1;display:flex;gap:8px;align-items:center}
 #bspin{width:52px;height:52px;padding:0;border-radius:50%;background:radial-gradient(circle at 36% 30%,#fff,#f1e8d4 48%,#b6a88d 100%);display:grid;place-items:center}#bspin i{width:12px;height:12px;border-radius:50%;background:#1b76a6}#bspin.set{box-shadow:0 0 0 3px var(--blue)}
 #bcams{position:absolute;right:max(16px,env(safe-area-inset-right));width:64px;padding:0;bottom:calc(min(46vh,380px) + 56px)}
@@ -113,9 +122,15 @@ details{margin:0 0 14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
       <div id="pad" tabindex="0" role="group" aria-label="Cue tip position. Drag to add spin, double-click to centre."><div id="dot"></div></div>
       <div><label for="tilt">Cue tilt <output id="tiltv">0°</output></label><input type="range" id="tilt" min="0" max="60" value="0"><label id="spinv">Centre ball</label></div>
     </div>
-    <div id="tog"><button id="bspin" aria-expanded="false" aria-label="Cue spin and tilt"><i></i></button><button id="bmore" aria-expanded="false">Menu</button></div>
+    <div id="tog"><button id="bspin" aria-expanded="false" aria-label="Cue spin and tilt"><i></i></button><button id="bmore" aria-expanded="false">Menu</button><button id="bstat" aria-expanded="false" aria-controls="stats">Inning 1, 0:00</button></div>
     <div id="btns"><button id="bguide">Guide: full</button><button id="bsound">Sound: on</button><button id="bnew">New game</button></div>
   </div>
+  <section id="stats" aria-label="Innings and stats" hidden>
+    <div id="sth"><b>Innings and stats</b><button id="stx" aria-label="Close stats">Close</button></div>
+    <div id="stc"><div>Inning<b id="sti">1</b></div><div>Game time<b id="stg">0:00</b></div><div>This shot<b id="sts">0:00</b></div></div>
+    <div id="sheet" tabindex="0" aria-label="Score by inning. F means a foul."></div>
+    <div id="sums"></div>
+  </section>
   <button id="bcams" aria-expanded="false">View</button>
   <div id="cams" role="group" aria-label="View"><button data-cam="cue" aria-pressed="true">Cue</button><button data-zoom="0.75" aria-label="Zoom in">+</button><button data-cam="side" aria-pressed="false">Side</button><button data-zoom="1.33" aria-label="Zoom out">−</button><button data-cam="top" aria-pressed="false">Top</button><button id="look" aria-pressed="false">Look</button></div>
   <div id="pw"><div id="power" tabindex="0" role="slider" aria-label="Shot power. Pull down and let go to shoot." aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div><div id="stick"></div></div><span class="cond" id="mph">Pull</span></div>
@@ -137,9 +152,9 @@ details{margin:0 0 14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
   <button id="bback" style="width:100%;margin-top:8px">Back to the table</button>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="physics.js?1796940261"></script>
-<script src="rules.js?1796940261"></script>
-<script src="net.js?1796940261"></script>
-<script src="game.js?1796940261"></script>
+<script src="physics.js?1796941652"></script>
+<script src="rules.js?1796941652"></script>
+<script src="net.js?1796941652"></script>
+<script src="game.js?1796941652"></script>
 </body>
 </html>

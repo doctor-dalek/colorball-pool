@@ -45,7 +45,7 @@ var Rules = (function () {
   function fresh(mode, opp, level, o) {
     const lv = o && o.lv || [1, 1], pro = o && o.pro || 12;
     const tb = Pool.setTable(o && o.tb); // sets the table size before the balls are racked
-    return { tb, lv: lv.slice(), tgt: lv.map(l => goal(pro, l)), pend: [], rk: 1, mode, opp, level, turn: 0, groups: [null, null], broken: false, inHand: true, kitchen: true, over: false, shots: 0, potted: 0, color: [0, 0], score: [0, 0], sunk: [0, 0], call: [], chain: 0, left: 2, w: world(rackFor(mode)) };
+    return { log: [], ms: 0, tb, lv: lv.slice(), tgt: lv.map(l => goal(pro, l)), pend: [], rk: 1, mode, opp, level, turn: 0, groups: [null, null], broken: false, inHand: true, kitchen: true, over: false, shots: 0, potted: 0, color: [0, 0], score: [0, 0], sunk: [0, 0], call: [], chain: 0, left: 2, w: world(rackFor(mode)) };
   }
   const rogue = (g, ids, id) => (g.mode === 'c' || g.mode === 'r') && g.chain !== color(id) && !(g.pend || []).includes(color(id)) && ids.filter(i => color(i) === color(id)).length === 1;
   // balls the shooter may legally hit first
@@ -130,8 +130,20 @@ var Rules = (function () {
   const free = (w, x, y, skip) => Math.abs(x) <= C.HL - R && Math.abs(y) <= C.HW - R && !w.balls.some(b => b.on && b.id !== skip && Math.hypot(b.x - x, b.y - y) < 2 * R + 1e-4);
   function put(w, id, x, y, dir) { const b = w.balls.find(q => q.id === id); while (!free(w, x, y, id) && Math.abs(x) < C.HL) x += dir * 0.004;
     Object.assign(b, { x, y, vx: 0, vy: 0, wx: 0, wy: 0, wz: 0, on: true, m: false, pocket: -1 }); }
-  // apply a shot's outcome, returns judge result
+  // the inning sheet: one line per visit to the table. n = points (balls in 8-ball), s = shots after the break, m = shots that kept the turn, b = balls sunk, f = fouls
   function settle(g, ev, before) {
+    const t = g.turn, broke = g.broken, r = play(g, ev, before); if (g.mode === 'p') return r;
+    let e = g.log[g.log.length - 1]; if (!e || e.p !== t) g.log.push(e = { p: t, n: 0, s: 0, m: 0, b: 0, f: 0 });
+    const grp = g.groups[t], mine = r.pots.filter(i => i === 8 ? r.win : !grp || type(i) === grp);
+    e.n += g.mode === '8' ? mine.length : r.points || 0; e.b += g.mode === '8' ? mine.length : r.pots.length; if (broke) { e.s++; if (r.cont || r.win) e.m++; } if (r.foul) e.f++;
+    return r;
+  }
+  function stats(g, p) {
+    const v = g.log.filter(e => e.p === p), sum = k => v.reduce((a, e) => a + e[k], 0);
+    return { innings: v.length, total: sum('n'), best: v.reduce((a, e) => Math.max(a, e.n), 0), shots: sum('s'), made: sum('m'), balls: sum('b'), fouls: sum('f'), avg: v.length ? sum('n') / v.length : 0 };
+  }
+  // apply a shot's outcome, returns judge result
+  function play(g, ev, before) {
     const r = judge(g, ev, before), t = g.turn;
     g.shots++; g.potted += r.pots.length;
     for (const id of r.respot) put(g.w, id, (C.HL / 2), 0, 1);
@@ -228,5 +240,5 @@ var Rules = (function () {
     best.ang += gauss * [0.017, 0.007, 0.0015][sure]; best.v *= 1 + (Math.random() - 0.5) * [0.25, 0.12, 0.04][sure];
     return best;
   }
-  return { type, color, goal, rogue, COLORS, onTable, fresh, targets, judge, settle, free, put, think, still, simulate };
+  return { type, color, goal, rogue, COLORS, onTable, fresh, targets, judge, settle, stats, free, put, think, still, simulate };
 })();

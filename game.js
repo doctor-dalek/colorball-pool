@@ -184,6 +184,7 @@ const name = t => g.mode === 'p' ? 'Practice' : net ? (t === net.seat ? 'You' : 
 
 function icons(ids) { return ids.map(id => { const c = hue(id); return id > 8 ? `<span class="bi" style="background:linear-gradient(#0d0d0f 24%,${c} 24% 76%,#0d0d0f 76%);box-shadow:0 0 0 1px #8a7f70"><i>${id}</i></span>` : `<span class="bi" style="background:${c}"><i>${id}</i></span>`; }).join(''); }
 function hud() {
+  statsUI();
   const on = Rules.onTable(g.w);
   for (const t of [0, 1]) {
     const el = $('p' + t); el.style.visibility = g.mode === 'p' && t ? 'hidden' : ''; el.classList.toggle('on', g.turn === t && !g.over && g.mode !== 'p'); el.children[0].textContent = name(t);
@@ -197,11 +198,30 @@ function hud() {
     else if (!g.broken && g.mode !== 'p') h = g.turn === t ? 'To break' : 'Waiting'; el.children[1].innerHTML = h;
   }
 }
+// ---- innings and stats: a small button that opens a sheet like the scoreboard's
+let shotMs = 0, lastSec = '';
+const mmss = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const inningNo = () => { const e = g.log[g.log.length - 1], n = g.log.filter(x => x.p === g.turn).length; return Math.max(1, e && e.p === g.turn ? n : g.over ? n : n + 1); };
+function statsTime(dt) {
+  if (!g.over && !$('menu').classList.contains('show')) { g.ms += dt * 1000; if (phase === 'aim') shotMs += dt * 1000; }
+  const k = [mmss(g.ms), mmss(shotMs), inningNo()].join(); if (k === lastSec) return; lastSec = k;
+  $('bstat').textContent = `Inning ${inningNo()}, ${mmss(g.ms)}`; if (!$('stats').hidden) { $('stg').textContent = mmss(g.ms); $('sts').textContent = mmss(shotMs); $('sti').textContent = inningNo(); }
+}
+function statsUI() {
+  $('bstat').style.display = g.mode === 'p' ? 'none' : ''; if ($('stats').hidden) return;
+  const rows = [0, 1].map(p => g.log.filter(e => e.p === p)), last = g.log[g.log.length - 1], cols = Math.max(6, rows[0].length + 1, rows[1].length + 1), st = [0, 1].map(p => Rules.stats(g, p)), e8 = g.mode === '8';
+  const who = [0, 1].map(p => name(p).replace(/[&<>"]/g, '')), cell = (p, i) => { const e = rows[p][i], now = !g.over && g.turn === p && i === (last && last.p === p ? rows[p].length - 1 : rows[p].length); return `<td class="${now ? 'now' : ''}${e && !e.n && e.f ? ' foul' : ''}">${e ? (!e.n && e.f ? 'F' : e.n) : ''}</td>`; };
+  $('sheet').innerHTML = `<table><thead><tr><th>Inning</th>${Array.from({ length: cols }, (_, i) => `<th>${i + 1}</th>`).join('')}</tr></thead><tbody>${[0, 1].map(p => `<tr><th>${who[p]}</th>${Array.from({ length: cols }, (_, i) => cell(p, i)).join('')}</tr>`).join('')}</tbody></table>`;
+  const line = (t, f) => `<tr><th>${t}</th><td>${f(st[0])}</td><td>${f(st[1])}</td></tr>`;
+  $('sums').innerHTML = `<table><thead><tr><th></th><th>${who[0]}</th><th>${who[1]}</th></tr></thead><tbody>` + (e8 ? '' : line('Points', s => s.total)) + line('Balls sunk', s => s.balls) + line('Shots made', s => s.shots ? `${s.made} of ${s.shots} (${Math.round(100 * s.made / s.shots)}%)` : '0') + line('Best inning', s => s.best) + line('Average inning', s => s.avg.toFixed(2)) + line('Fouls', s => s.fouls) + '</tbody></table>';
+  const n = $('sheet').querySelector('.now'); if (n) $('sheet').scrollLeft = Math.max(0, n.offsetLeft - $('sheet').clientWidth + 90); lastSec = '';
+}
+function showStats(v) { $('stats').hidden = !v; $('bstat').setAttribute('aria-expanded', v); if (v) { openPanel(''); statsUI(); } }
 let msgT = 0, panel = '', panelT = 0, wantPad = false;
 const HOLD = { spin: 12000, more: 8000, cams: 6000 };
 function fadeMsg() { clearTimeout(msgT); $('msg').classList.remove('old'); msgT = setTimeout(() => { if (g.over || (g.inHand && !isAway())) fadeMsg(); else $('msg').classList.add('old'); }, 6000); }
 function openPanel(p) { // one drawer open at a time; it closes itself when left alone
-  if (p !== panel) { panel = p; for (const k of ['spin', 'more', 'cams']) { $('hud').classList.toggle('p-' + k, p === k); $('b' + k).setAttribute('aria-expanded', p === k); } }
+  if (p && !$('stats').hidden) showStats(false); if (p !== panel) { panel = p; for (const k of ['spin', 'more', 'cams']) { $('hud').classList.toggle('p-' + k, p === k); $('b' + k).setAttribute('aria-expanded', p === k); } }
   clearTimeout(panelT); if (p) panelT = setTimeout(() => { if (p === 'cams' && look) openPanel(p); else openPanel(''); }, HOLD[p]); }
 function tidy() { // clear the screen while a shot is being lined up or played
   const away = isAway() && !g.over, c = $('hud').classList; c.toggle('quiet', phase === 'roll' || (phase === 'swing' && !away) || (phase === 'aim' && (power > 0.02 || !!(drag && drag.moved > 6)))); c.toggle('away', away); }
@@ -268,7 +288,7 @@ function callPocket(p) {
 }
 function begin(n) { g = n; phase = g.over ? 'over' : 'aim'; cpu = swing = null; falling.clear(); msgFoul = false; orbit = 0; slow = acc = seen = 0; $('msg').style.visibility = ''; setTop(false); topMemo = null; resetShot(); ang = 0; hud(); prompt(); }
 function newGame() { if (net || ol) leave(); begin(Rules.fresh(pick.mode, pick.opp === '2p' ? '2p' : 'cpu', pick.opp, setup())); }
-function resetShot() { setPower(0); tip = { a: 0, b: 0 }; tilt = 0; sel = 0; tray = wantPad = false; if (side && !held) reframe = true; callKey = ''; $('tilt').value = 0; showSpin(); dirty = true; }
+function resetShot() { setPower(0); tip = { a: 0, b: 0 }; tilt = 0; sel = 0; shotMs = 0; tray = wantPad = false; if (side && !held) reframe = true; callKey = ''; $('tilt').value = 0; showSpin(); dirty = true; }
 function aimAtBest() { // start each turn facing the nearest legal ball
   const c = cueBall(), ids = Rules.targets(g); let best = null; for (const b of g.w.balls) if (b.on && ids.includes(b.id)) { const d = Math.hypot(b.x - c.x, b.y - c.y); if (!best || d < best.d) best = { d, b }; }
   if (best) ang = Math.atan2(best.b.y - c.y, best.b.x - c.x); dirty = true;
@@ -311,13 +331,14 @@ const pub = () => { if (room) room.presence({ ol: ol ? JSON.parse(JSON.stringify
 const saved = () => { try { const s = JSON.parse(localStorage.getItem(SAVE)); return s && s.gid && Date.now() - s.t < 864e5 && unpack(s.s) ? s : null; } catch (e) { return null; } };
 const keep = () => { try { if (net && !g.over) localStorage.setItem(SAVE, JSON.stringify({ gid: net.gid, seat: net.seat, opp: net.opp, k: net.k, s: pack(g), t: Date.now() })); else localStorage.removeItem(SAVE); } catch (e) {} };
 const round = v => Math.round(v * 1e6) / 1e6;
-function pack(g) { return { tb: g.tb, m: g.mode, t: g.turn, gr: g.groups, br: g.broken, ih: g.inHand, kt: g.kitchen, ov: g.over, wn: num(g.winner, -1), sh: g.shots, po: g.potted, co: g.color, sc: g.score, su: g.sunk, cl: g.call, ch: g.chain, lf: g.left, fs: g.first || 0, lv: g.lv, tg: g.tgt, pd: g.pend, rk: g.rk, lk: !!g.lock, b: g.w.balls.map(b => [b.id, round(b.x), round(b.y), b.on ? 1 : 0, b.pocket]) }; }
+function pack(g) { return { lg: g.log.slice(-200).map(e => [e.p, e.n, e.s, e.m, e.b, e.f]), ms: Math.round(g.ms), tb: g.tb, m: g.mode, t: g.turn, gr: g.groups, br: g.broken, ih: g.inHand, kt: g.kitchen, ov: g.over, wn: num(g.winner, -1), sh: g.shots, po: g.potted, co: g.color, sc: g.score, su: g.sunk, cl: g.call, ch: g.chain, lf: g.left, fs: g.first || 0, lv: g.lv, tg: g.tgt, pd: g.pend, rk: g.rk, lk: !!g.lock, b: g.w.balls.map(b => [b.id, round(b.x), round(b.y), b.on ? 1 : 0, b.pocket]) }; }
 function unpack(s) { // comes from another device: take nothing on trust
   if (!s || !GAMES[s.m] || !Array.isArray(s.b)) return null;
   const n = Rules.fresh(s.m, 'net', '', { tb: s.tb }), two = (a, d) => [0, 1].map(i => num(a && a[i], d)), seat = v => v === 1 ? 1 : 0, lim = (v, m) => Math.max(-m, Math.min(m, v));
   for (const b of n.w.balls) { const q = s.b.find(q => Array.isArray(q) && q[0] === b.id); if (!q || !Number.isFinite(q[1]) || !Number.isFinite(q[2])) return null; b.x = lim(q[1], C.HL + 0.1); b.y = lim(q[2], C.HW + 0.1); b.on = !!q[3]; b.pocket = num(q[4], -1); const was = g.w.balls.find(o => o.id === b.id); if (was) b.q = was.q; }
   const ids = n.w.balls.map(b => b.id);
-  return Object.assign(n, { tb: Pool.tableOf(s.tb), turn: seat(s.t), groups: [0, 1].map(i => ['solid', 'stripe'].includes(s.gr && s.gr[i]) ? s.gr[i] : null), broken: !!s.br, inHand: !!s.ih, kitchen: !!s.kt, over: !!s.ov, winner: num(s.wn, -1), shots: num(s.sh, 0), potted: num(s.po, 0), color: two(s.co, 0), score: two(s.sc, 0), sunk: two(s.su, 0), call: (Array.isArray(s.cl) ? s.cl : []).filter(c => c && ids.includes(c.id) && (pockets[c.p] || c.p === -1)).slice(0, 2).map(c => ({ id: c.id, p: c.p })), chain: num(s.ch, 0), left: num(s.lf, 2), first: seat(s.fs), lv: two(s.lv, 1).map(v => v === 0 || v === 2 ? v : 1), tgt: two(s.tg, 6), pend: (Array.isArray(s.pd) ? s.pd : []).filter(v => v > 0 && v < 8).slice(0, 7), rk: num(s.rk, 1), lock: !!s.lk });
+  const cnt = v => Math.max(0, Math.min(999, Math.round(num(v, 0))));
+  return Object.assign(n, { log: (Array.isArray(s.lg) ? s.lg : []).slice(-200).filter(Array.isArray).map(e => ({ p: seat(e[0]), n: cnt(e[1]), s: cnt(e[2]), m: cnt(e[3]), b: cnt(e[4]), f: cnt(e[5]) })), ms: Math.max(0, num(s.ms, 0)), tb: Pool.tableOf(s.tb), turn: seat(s.t), groups: [0, 1].map(i => ['solid', 'stripe'].includes(s.gr && s.gr[i]) ? s.gr[i] : null), broken: !!s.br, inHand: !!s.ih, kitchen: !!s.kt, over: !!s.ov, winner: num(s.wn, -1), shots: num(s.sh, 0), potted: num(s.po, 0), color: two(s.co, 0), score: two(s.sc, 0), sunk: two(s.su, 0), call: (Array.isArray(s.cl) ? s.cl : []).filter(c => c && ids.includes(c.id) && (pockets[c.p] || c.p === -1)).slice(0, 2).map(c => ({ id: c.id, p: c.p })), chain: num(s.ch, 0), left: num(s.lf, 2), first: seat(s.fs), lv: two(s.lv, 1).map(v => v === 0 || v === 2 ? v : 1), tgt: two(s.tg, 6), pend: (Array.isArray(s.pd) ? s.pd : []).filter(v => v > 0 && v < 8).slice(0, 7), rk: num(s.rk, 1), lock: !!s.lk });
 }
 function outcome(r) { const list = v => (Array.isArray(v) ? v : []).filter(Number.isFinite).slice(0, 16); return r && typeof r === 'object' ? { by: r.by === 1 ? 1 : 0, foul: String(r.foul || '').slice(0, 80), group: ['solid', 'stripe'].includes(r.group) ? r.group : null, points: num(r.points, 0), rogue: !!r.rogue, pots: list(r.pots), made: r.made ? list(r.made) : undefined, lose: !!r.lose, rerack: !!r.rerack, uncalled: list(r.uncalled) } : null; }
 function connect() {
@@ -500,6 +521,7 @@ $('tilt').addEventListener('input', e => { if (canAim()) { tilt = e.target.value
 { let t = 0; const stop = () => { clearInterval(t); t = 0; }; // hold + or − to keep zooming
   document.querySelectorAll('#cams [data-zoom]').forEach(b => { const f = +b.dataset.zoom < 1 ? 1 / 1.022 : 1.022; b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} stop(); let n = 0; t = setInterval(() => { if (n++ < 400) zoom(f); else stop(); }, 16); for (let i = 0; i < 5; i++) zoom(f); }); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture', 'contextmenu']) b.addEventListener(k, stop); }); addEventListener('blur', stop); }
 for (const k of ['spin', 'more', 'cams']) { $('b' + k).onclick = () => openPanel(panel === k ? '' : k); for (const ev of ['pointerdown', 'input', 'keydown']) $(k === 'more' ? 'btns' : k).addEventListener(ev, () => openPanel(k)); }
+$('bstat').onclick = () => showStats($('stats').hidden); $('stx').onclick = () => { showStats(false); $('bstat').focus({ preventScroll: true }); };
 $('cams').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.cam) { setView(b.dataset.cam); setLook(false); } else if (b.dataset.zoom) { if (!e.detail) zoom(+b.dataset.zoom); } else setLook(!look); }; $('bguide').onclick = () => { guide = (guide + 2) % 3; $('bguide').textContent = 'Guide: ' + ['off', 'short', 'full'][guide]; dirty = true; };
 $('bsound').onclick = () => { sound = !sound; $('bsound').textContent = 'Sound: ' + (sound ? 'on' : 'off'); };
 document.querySelectorAll('#mini button').forEach(b => b.onclick = () => callPocket(+b.dataset.p));
@@ -530,7 +552,7 @@ function runCpu(dt) {
 }
 let pull = 0;
 function frame(dt) {
-  applyTable(); tidy();
+  applyTable(); tidy(); statsTime(dt);
   if (net) netFrame(dt);
   if (phase === 'aim' && isCpu() && !$('menu').classList.contains('show')) runCpu(dt);
   if (phase === 'aim') pull = power * 0.3;
@@ -559,7 +581,7 @@ let last = 0, sum = 0, cnt = 0; const loop = t => { const dt = Math.min(0.05, (t
   sum += dt; if (++cnt === 60) { if (sum > 1.45 && ratio > 1) { ratio = Math.max(1, ratio - 0.5); resize(); } sum = cnt = 0; } // slower machine: draw fewer pixels
   requestAnimationFrame(loop); };
 // keep a game in progress across a page update
-const start = d => { const going = d && d.g && d.g.w && d.g.opp !== 'net'; if (going) { g = d.g; pick = { ...pick, ...d.pick }; if (!['r', '8'].includes(pick.mode)) pick.mode = 'r'; ang = d.ang || 0; } hud(); prompt(); dirty = true; if (!going) { const w = window.WebRoom && !invite && !saved() && waiting(); if (w) { pick = { ...pick, ...w.pick, opp: 'net' }; ol = { v: 1, st: 'wait', gid: w.gid, n: myNick(), mode: pick.mode }; } if (saved() || invite) pick.opp = 'net'; menu(true); } requestAnimationFrame(loop); };
+const start = d => { const going = d && d.g && d.g.w && d.g.opp !== 'net'; if (going) { g = { log: [], ms: 0, ...d.g }; pick = { ...pick, ...d.pick }; if (!['r', '8'].includes(pick.mode)) pick.mode = 'r'; ang = d.ang || 0; } hud(); prompt(); dirty = true; if (!going) { const w = window.WebRoom && !invite && !saved() && waiting(); if (w) { pick = { ...pick, ...w.pick, opp: 'net' }; ol = { v: 1, st: 'wait', gid: w.gid, n: myNick(), mode: pick.mode }; } if (saved() || invite) pick.opp = 'net'; menu(true); } requestAnimationFrame(loop); };
 try { window.claude?.hot?.snapshot?.(() => phase === 'roll' || phase === 'swing' ? {} : { g: JSON.parse(JSON.stringify(g)), pick, ang }); } catch (e) {}
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
 document.fonts?.ready?.then(() => { brand.material.map = brandTex(); brand.material.needsUpdate = true; meshes.forEach((m, id) => { m.material.map = ballTex(id); m.material.needsUpdate = true; }); });
