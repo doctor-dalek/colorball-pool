@@ -87,11 +87,15 @@ var Rules = (function () {
       if (!g.broken) r.respot.push(8);
       else if (!r.foul && legal.length === 1 && legal[0] === 8) r.win = true; else r.lose = true;
     }
-    const non8 = obj.filter(i => i !== 8), grp = g.groups[g.turn];
+    const grp = g.groups[g.turn], mine = obj.filter(i => i !== 8 && (!grp || type(i) === grp));
+    r.uncalled = g.broken ? mine.filter(i => isCombo(ev, i) && !(g.call || []).some(c => c.id === i)) : []; // 8-ball: a combo only counts if it was called
+    const non8 = obj.filter(i => i !== 8 && !r.uncalled.includes(i));
     if (g.broken && !grp && !r.foul && non8.length) r.group = type(non8[0]);
     r.cont = !r.foul && (grp ? non8.some(i => type(i) === grp) : g.broken ? non8.length > 0 : obj.length > 0);
     return r;
   }
+  // potted without the cue ball ever touching it
+  function isCombo(ev, id) { const end = ev.findIndex(e => e.k === 'pot' && e.a === id); return !ev.slice(0, end).some(e => e.k === 'ball' && ((e.a === 0 && e.b === id) || (e.b === 0 && e.a === id))); }
   function judgeRocks(g, ev, before, r, fi) {
     const k = g.chain || (g.call.length ? color(g.call[0].id) : 0), lv = g.lv[g.turn], down = ev.filter(e => e.k === 'pot' && e.a), moved = fi < 0 ? [] : ev.slice(fi);
     r.made = []; r.points = 0; r.pend = []; r.chain = 0;
@@ -142,6 +146,7 @@ var Rules = (function () {
       const ids = onTable(g.w); g.color = g.color.map((c, team) => ids.filter(i => color(i) === c).length > 1 || (c && c === g.chain && team === t) ? c : 0); g.left = r.cont ? g.left - 1 : 2;
       if (!ids.length) { g.over = true; const d = g.score[0] - g.score[1] || g.sunk[0] - g.sunk[1]; g.winner = d === 0 ? -1 : d > 0 ? 0 : 1; return r; }
     }
+    if (g.mode === '8') g.call = [];
     if (r.win || r.lose) { g.over = true; g.winner = r.win ? t : 1 - t; }
     else if (!r.cont) g.turn = 1 - t;
     return r;
@@ -181,6 +186,7 @@ var Rules = (function () {
     if (g.mode === 'c' || g.mode === 'r') return r.points * 400 + (r.rogue ? 120 : r.made.length * 300) + (r.cont ? ease : -ease) * 60;
     return r.cont ? 300 + ease * 60 : -ease * 60;
   }
+  function comboFor(g, w) { const grp = g.groups[g.turn], e = w.ev.find(e => e.k === 'pot' && e.a && e.a !== 8 && (!grp || type(e.a) === grp) && isCombo(w.ev, e.a)); return e ? [{ id: e.a, p: -1 }] : []; }
   // the computer calls what it expects to sink (its aim then wobbles like anyone's)
   function callFor(g, w) {
     if (g.mode === 'r') {
@@ -206,7 +212,7 @@ var Rules = (function () {
       for (const [x, y] of tries) { if (g.kitchen && x > -C.HL / 2) continue; if (!free(w, x, y, 0)) continue; const s = shots(w, ids, x, y); const e = s.length ? s[0].ease : 0; if (e > best) { best = e; place = { x, y }; } }
       if (place) { cue.x = place.x; cue.y = place.y; } yield;
     }
-    let best = null; const look = (ang, v, b) => { const s = simulate(w, ang, v, 0, b), call = g.mode === 'c' || g.mode === 'r' ? callFor(g, s) : [], q = rate({ ...g, call }, s, before) - v * 2; if (!best || q > best.q) best = { q, ang, v, a: 0, b, place, call }; };
+    let best = null; const look = (ang, v, b) => { const s = simulate(w, ang, v, 0, b), call = g.mode === 'c' || g.mode === 'r' ? callFor(g, s) : g.mode === '8' ? comboFor(g, s) : [], q = rate({ ...g, call }, s, before) - v * 2; if (!best || q > best.q) best = { q, ang, v, a: 0, b, place, call }; };
     const cand = shots(w, ids, cue.x, cue.y).slice(0, 3 + sure * 3);
     for (const c of cand) for (const off of [0, 0.006, -0.006, 0.014, -0.014]) {
       const base = Math.sqrt(0.6 + c.d * 1.6) + 0.5;

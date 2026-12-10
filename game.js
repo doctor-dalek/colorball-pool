@@ -211,7 +211,9 @@ function prompt(prefix) {
 // ---- calling shots (Colors)
 const byColor = () => g.mode === 'r' && g.lv[g.turn] === 0;
 const calling = () => called() && g.broken && phase === 'aim' && !g.over;
-const callText = () => g.call.map(c => c.p < 0 ? Rules.COLORS[Rules.color(c.id)] : `the ${c.id} in the ${POCKET[c.p]}`).join(' and ');
+const comboing = () => g.mode === '8' && g.broken && phase === 'aim' && !g.over; // 8-ball: only combos are called
+const comboIds = () => Rules.targets({ ...g, call: [] }).filter(i => i !== 8);
+const callText = () => g.mode === '8' ? g.call.map(c => 'a combo on the ' + c.id).join('') : g.call.map(c => c.p < 0 ? Rules.COLORS[Rules.color(c.id)] : `the ${c.id} in the ${POCKET[c.p]}`).join(' and ');
 const POCKET = ['bottom left corner', 'top left corner', 'bottom right corner', 'top right corner', 'bottom side', 'top side'];
 function callBalls() { // the pair the shooter is on, or the pair of whatever is being aimed at
   const on = Rules.onTable(g.w), legal = Rules.targets({ ...g, call: [] }), k = g.mode === 'r' && g.chain ? g.chain : legal.includes(sel) ? Rules.color(sel) : g.call.length ? Rules.color(g.call[0].id) : legal.includes(aimed) ? Rules.color(aimed) : g.color[g.turn]; return on.filter(i => Rules.color(i) === k);
@@ -230,6 +232,7 @@ function ballAt(x, y, reach) { // the ball nearest this point on the screen
   return best;
 }
 function callUI() {
+  if (comboing()) return comboUI();
   const on = calling(), ids = on ? callBalls() : [], act = active(), turnDeg = top ? (innerWidth / innerHeight < 0.95 ? -90 : 0) : Math.round(ang / PI * 2) * 90 - 90;
   const key = JSON.stringify([on, isAway(), ids, act, g.call, top, turnDeg, tray, g.lock, Rules.onTable(g.w)]); if (key === callKey) return; callKey = key;
   $('call').style.display = on ? '' : 'none'; $('mini').style.display = on && !top && !isAway() && !byColor() ? '' : 'none'; $('mini').style.transform = `rotate(${turnDeg}deg)`;
@@ -237,6 +240,15 @@ function callUI() {
   if (on && !isAway() && !g.lock && !(g.mode === 'r' && g.chain)) $('chips').insertAdjacentHTML('beforeend', `<button data-pick="1" aria-expanded="${tray}">${tray ? 'Close' : 'Pick a ball'}</button>` + (tray ? `<div id="tray">${Rules.targets({ ...g, call: [] }).sort((a, b) => Rules.color(a) - Rules.color(b) || a - b).map(i => `<button data-b="${i}" aria-label="Call the ${i}" aria-pressed="${i === act}">${icons([i])}</button>`).join('')}</div>` : ''));
   document.querySelectorAll('#mini button').forEach(b => { const c = g.call.filter(q => q.p === +b.dataset.p); b.style.background = c.length ? hue(c[0].id) : ''; b.classList.toggle('set', !!c.length); });
   rings.forEach((m, i) => { const c = g.call.find(q => q.p === i); m.visible = on && !byColor(); m.material.color.set(c ? hue(c.id) === '#131313' ? '#fff' : hue(c.id) : '#ffffff').convertSRGBToLinear(); m.material.opacity = c ? 1 : 0.3; m.scale.setScalar(c ? 1.12 : 1); });
+}
+function comboUI() {
+  const away = isAway(), list = comboIds(), c = g.call[0], key = JSON.stringify(['8', away, list, c, tray]); if (key === callKey) return; callKey = key; rings.forEach(m => m.visible = false);
+  $('mini').style.display = 'none'; $('call').style.display = c || (!away && list.length) ? '' : 'none';
+  $('chips').innerHTML = (c ? `<button data-b="${c.id}" aria-pressed="true" aria-label="Combo on the ${c.id}, called" ${away ? 'disabled' : ''}>${icons([c.id])} combo, called</button>` : '') + (away ? '' : `<button data-pick="1" aria-expanded="${tray}">${tray ? 'Close' : c ? 'Change' : 'Call a combo'}</button>` + (tray ? `<div id="tray">${list.map(i => `<button data-b="${i}" aria-label="Call a combo on the ${i}" aria-pressed="${!!c && c.id === i}">${icons([i])}</button>`).join('')}</div>` : ''));
+}
+function selectCombo(id) { // tap the called ball again to take the call back
+  if (isAway() || !comboIds().includes(id)) return; const off = g.call.some(c => c.id === id); g.call = off ? [] : [{ id, p: -1 }]; tray = false; callKey = ''; callUI();
+  say(off ? 'Combo call taken back' : `Calling a combo on the ${id}. Hit ${g.groups[g.turn] ? 'a ball of yours' : 'another ball'} first`);
 }
 function callPocket(p) {
   if (!calling() || isAway() || byColor()) return; if (g.lock) return say('Your call stands: the ' + g.call.map(c => c.id + ' in the ' + POCKET[c.p]).join(' and '), true); const id = active(); if (!id) return say('Tap the ball you want first, then its pocket', true);
@@ -260,7 +272,7 @@ function finish() {
   if (isRemote()) { g.w.ev.length = 0; seen = 0; phase = 'wait'; pump(); return; } // the shooter's device has the result
   const by = g.turn, r = Rules.settle(g, g.w.ev.slice(), before); g.w.ev.length = 0; seen = 0; phase = g.over ? 'over' : 'aim'; msgFoul = !!r.foul; $('msg').style.visibility = '';
   if (g.mode === 'p' && !Rules.onTable(g.w).length) { const n = g.potted, s = g.shots; newGame(); say(`Table cleared: ${n} balls in ${s} shots. Racked again`); return; }
-  resetShot(); after(r, by); if (net) { net.k++; sync({ by, foul: r.foul, group: r.group, points: r.points || 0, rogue: !!r.rogue, pots: r.pots, made: r.made || null, lose: !!r.lose, rerack: !!r.rerack }); }
+  resetShot(); after(r, by); if (net) { net.k++; sync({ by, foul: r.foul, group: r.group, points: r.points || 0, rogue: !!r.rogue, pots: r.pots, made: r.made || null, lose: !!r.lose, rerack: !!r.rerack, uncalled: r.uncalled || [] }); }
 }
 function after(r, by) { // say what the shot meant
   const who = g.mode !== 'p' && (g.opp === 'cpu' ? by === 1 : net ? by !== net.seat : false); hud();
@@ -271,6 +283,7 @@ function after(r, by) { // say what the shot meant
     say(w + why + '. Press New game to play again'); return; }
   if (g.broken) aimAtBest(); else ang = 0;
   let pre = r.foul ? 'Foul: ' + r.foul : r.group ? (g.groups[0] === 'solid' ? name(0) : name(1)) + (name(g.groups[0] === 'solid' ? 0 : 1) === 'You' ? ' have' : ' has') + ' solids' : r.points ? `${who ? (net ? net.opp : 'Computer') + ' scores' : 'Good shot'}: ${r.points} point${r.points > 1 ? 's' : ''}` : r.rogue ? (g.mode === 'r' ? 'Rock down, no points' : 'Rogue ball, no points') : called() && r.pots.length && r.made && !r.made.length && g.shots > 1 ? 'That was not the called shot' : '';
+  if (g.mode === '8' && !r.foul && r.uncalled && r.uncalled.length) pre = (pre ? pre + '. ' : '') + 'Uncalled combo, the ' + r.uncalled.join(' and ') + ' didn\'t count';
   if (r.rerack) pre = (pre ? pre + '. ' : '') + 'New rack, ' + (name(g.turn) === 'You' ? 'you break' : name(g.turn) + ' breaks');
   prompt(pre);
 }
@@ -296,7 +309,7 @@ function unpack(s) { // comes from another device: take nothing on trust
   const ids = n.w.balls.map(b => b.id);
   return Object.assign(n, { tb: Pool.tableOf(s.tb), turn: seat(s.t), groups: [0, 1].map(i => ['solid', 'stripe'].includes(s.gr && s.gr[i]) ? s.gr[i] : null), broken: !!s.br, inHand: !!s.ih, kitchen: !!s.kt, over: !!s.ov, winner: num(s.wn, -1), shots: num(s.sh, 0), potted: num(s.po, 0), color: two(s.co, 0), score: two(s.sc, 0), sunk: two(s.su, 0), call: (Array.isArray(s.cl) ? s.cl : []).filter(c => c && ids.includes(c.id) && (pockets[c.p] || c.p === -1)).slice(0, 2).map(c => ({ id: c.id, p: c.p })), chain: num(s.ch, 0), left: num(s.lf, 2), first: seat(s.fs), lv: two(s.lv, 1).map(v => v === 0 || v === 2 ? v : 1), tgt: two(s.tg, 6), pend: (Array.isArray(s.pd) ? s.pd : []).filter(v => v > 0 && v < 8).slice(0, 7), rk: num(s.rk, 1), lock: !!s.lk });
 }
-function outcome(r) { const list = v => (Array.isArray(v) ? v : []).filter(Number.isFinite).slice(0, 16); return r && typeof r === 'object' ? { by: r.by === 1 ? 1 : 0, foul: String(r.foul || '').slice(0, 80), group: ['solid', 'stripe'].includes(r.group) ? r.group : null, points: num(r.points, 0), rogue: !!r.rogue, pots: list(r.pots), made: r.made ? list(r.made) : undefined, lose: !!r.lose, rerack: !!r.rerack } : null; }
+function outcome(r) { const list = v => (Array.isArray(v) ? v : []).filter(Number.isFinite).slice(0, 16); return r && typeof r === 'object' ? { by: r.by === 1 ? 1 : 0, foul: String(r.foul || '').slice(0, 80), group: ['solid', 'stripe'].includes(r.group) ? r.group : null, points: num(r.points, 0), rogue: !!r.rogue, pots: list(r.pots), made: r.made ? list(r.made) : undefined, lose: !!r.lose, rerack: !!r.rerack, uncalled: list(r.uncalled) } : null; }
 function connect() {
   if (room || roomState === 'wait') return; roomState = 'wait';
   const no = () => { roomState = 'no'; room = null; online(); if (net) say('The online connection was lost. Reload the page to get back in'); };
@@ -446,9 +459,9 @@ $('tilt').addEventListener('input', e => { if (canAim()) { tilt = e.target.value
 $('bview').onclick = () => setTop(!top); $('bguide').onclick = () => { guide = (guide + 2) % 3; $('bguide').textContent = 'Guide: ' + ['off', 'short', 'full'][guide]; dirty = true; };
 $('bsound').onclick = () => { sound = !sound; $('bsound').textContent = 'Sound: ' + (sound ? 'on' : 'off'); };
 document.querySelectorAll('#mini button').forEach(b => b.onclick = () => callPocket(+b.dataset.p));
-$('chips').onclick = e => { const b = e.target.closest('button'); if (!b || !canAim()) return; if (b.dataset.pick) { tray = !tray; callKey = ''; callUI(); } else selectBall(+b.dataset.b); };
+$('chips').onclick = e => { const b = e.target.closest('button'); if (!b || !canAim()) return; if (b.dataset.pick) { tray = !tray; callKey = ''; callUI(); } else if (comboing()) selectCombo(+b.dataset.b); else selectBall(+b.dataset.b); };
 const menu = v => { $('menu').classList.toggle('show', v); if (v) { paint(); $('bgo').focus({ preventScroll: true }); $('menu').scrollTop = 0; } else view.focus({ preventScroll: true }); };
-const paint = () => { $('about').textContent = ABOUT[pick.table] + ' ' + PLAYS[pick.felt]; $('crules').style.display = pick.mode === 'c' ? '' : 'none'; $('rrules').style.display = $('frock').style.display = pick.mode === 'r' ? '' : 'none'; $('olv').style.display = pick.mode === 'r' ? '' : 'none'; { const t = [0, 1].map(i => Rules.goal(+pick.race, +pick['lv' + i])); $('rgoal').textContent = `You need ${t[0]}, they need ${t[1]}.`; } document.querySelectorAll('.opt button').forEach(b => b.setAttribute('aria-pressed', pick[b.parentNode.dataset.k] === b.dataset.v)); $('fopp').style.display = pick.mode === 'p' ? 'none' : ''; if (pick.opp === 'net' && pick.mode !== 'p') connect(); online(); };
+const paint = () => { $('about').textContent = ABOUT[pick.table] + ' ' + PLAYS[pick.felt]; $('erules').style.display = pick.mode === '8' ? '' : 'none'; $('crules').style.display = pick.mode === 'c' ? '' : 'none'; $('rrules').style.display = $('frock').style.display = pick.mode === 'r' ? '' : 'none'; $('olv').style.display = pick.mode === 'r' ? '' : 'none'; { const t = [0, 1].map(i => Rules.goal(+pick.race, +pick['lv' + i])); $('rgoal').textContent = `You need ${t[0]}, they need ${t[1]}.`; } document.querySelectorAll('.opt button').forEach(b => b.setAttribute('aria-pressed', pick[b.parentNode.dataset.k] === b.dataset.v)); $('fopp').style.display = pick.mode === 'p' ? 'none' : ''; if (pick.opp === 'net' && pick.mode !== 'p') connect(); online(); };
 document.querySelectorAll('.opt button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.k; pick[k] = b.dataset.v; if (k === 'table') pick.felt = Pool.TABLES[pick.table].felt; if ((k === 'table' || k === 'felt') && !net && !g.broken && !g.shots && phase === 'aim') begin(Rules.fresh(g.mode, g.opp, g.level, setup())); paint(); });
 $('bnew').onclick = () => menu(true); $('bback').onclick = () => menu(false); $('bgo').onclick = () => { audio(); menu(false); newGame(); };
 addEventListener('hashchange', () => { invite = inviteId(); if (invite && !net) { pick.opp = 'net'; menu(true); pump(); } });
@@ -467,8 +480,8 @@ function tick(vol, kind) {
 function runCpu(dt) {
   if (!cpu) cpu = { it: Rules.think(g), t: 0, s: null };
   cpu.t += dt;
-  if (!cpu.s) { const end = performance.now() + 9; let r; do r = cpu.it.next(); while (!r.done && performance.now() < end); if (r.done) { cpu.s = r.value; if (cpu.s.place) Object.assign(cueBall(), cpu.s.place); if (calling()) { g.call = cpu.s.call || []; callUI(); say('Computer calls ' + callText()); } cpu.t = 0; cpu.from = ang; } return; }
-  const hold = calling() ? 1.1 : 0, u = Math.min(1, cpu.t / 1.1), e = u * u * (3 - 2 * u); ang = cpu.from + wrap(cpu.s.ang - cpu.from) * e;
+  if (!cpu.s) { const end = performance.now() + 9; let r; do r = cpu.it.next(); while (!r.done && performance.now() < end); if (r.done) { cpu.s = r.value; if (cpu.s.place) Object.assign(cueBall(), cpu.s.place); if (calling()) { g.call = cpu.s.call || []; callUI(); say('Computer calls ' + callText()); } else if (comboing()) { g.call = cpu.s.call || []; callUI(); if (g.call.length) say('Computer calls ' + callText()); } cpu.t = 0; cpu.from = ang; } return; }
+  const hold = calling() || (comboing() && g.call.length) ? 1.1 : 0, u = Math.min(1, cpu.t / 1.1), e = u * u * (3 - 2 * u); ang = cpu.from + wrap(cpu.s.ang - cpu.from) * e;
   if (cpu.t > 1.4 + hold) { const s = cpu.s; cpu = null; phase = 'swing'; swing = { t: -0.6, from: Math.pow(Math.max(0, (s.v - 0.15) / (maxV - 0.15)), 1 / 1.8), v: s.v, a: s.a, b: s.b, el: 0 }; }
 }
 let pull = 0;
@@ -495,7 +508,7 @@ function frame(dt) {
     cue.rotation.set(0, ang, -phi); cue.position.set(c.x + dy * t.a * R + sp * dx * t.b * R - cp * dx * k, R + cp * t.b * R + sp * k, -(c.y - dx * t.a * R + sp * dy * t.b * R - cp * dy * k)); }
   if (dirty) updateGuide(); else if (phase !== 'aim' && lnCue.visible) updateGuide();
   if (phase !== 'aim') callUI(); else if (isAway()) callUI();
-  { const id = calling() && !isAway() ? active() : 0, b = id && g.w.balls.find(q => q.id === id && q.on); callRing.visible = !!b; if (b) { callRing.position.x = b.x; callRing.position.z = -b.y; callRing.material.opacity = sel === id || g.call.some(c => c.id === id) ? 0.95 : 0.4; } }
+  { const id = comboing() ? (g.call[0] || {}).id : calling() && !isAway() ? active() : 0, b = id && g.w.balls.find(q => q.id === id && q.on); callRing.visible = !!b; if (b) { callRing.position.x = b.x; callRing.position.z = -b.y; callRing.material.opacity = sel === id || g.call.some(c => c.id === id) ? 0.95 : 0.4; } }
   camera(dt); gl.render(scene, cam);
 }
 let last = 0, sum = 0, cnt = 0; const loop = t => { const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; frame(dt);
