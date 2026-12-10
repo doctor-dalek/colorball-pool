@@ -132,9 +132,9 @@ var Rules = (function () {
     g.shots++; g.potted += r.pots.length;
     for (const id of r.respot) put(g.w, id, (C.HL / 2), 0, 1);
     if (r.group) { g.groups[t] = r.group; g.groups[1 - t] = r.group === 'solid' ? 'stripe' : 'solid'; }
-    const wasBreak = !g.broken; if (r.first || r.pots.length) g.broken = true;
+    if (r.first || r.pots.length) g.broken = true;
     if (r.scratch) put(g.w, 0, -C.HL / 2, 0, -1);
-    g.inHand = !!r.foul; g.kitchen = g.inHand && wasBreak && g.mode !== 'r';
+    g.inHand = !!r.foul; g.kitchen = g.inHand && !g.broken; // every scratch or foul: ball in hand anywhere (behind the line only if the rack is still untouched)
     if (g.mode === 'r') return settleRocks(g, r, t);
     if (g.mode === 'c') {
       g.score[t] += r.points; g.sunk[t] += r.rogue ? 0 : r.made.length; if (r.pick) g.color[t] = r.pick;

@@ -41,6 +41,7 @@ button:focus-visible,#pad:focus-visible,#power:focus-visible,input:focus-visible
 #chips button{display:flex;align-items:center;gap:8px;font-size:16px;padding:0 12px}
 #chips button[aria-pressed=true]{border:2px solid #fff}
 #chips button:disabled{cursor:default}
+#tray{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:392px}#chips #tray button{width:46px;height:46px;padding:0;justify-content:center;gap:0}#tray .bi{transform:scale(1.5)}
 #mini{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:150px;width:144px;height:96px;margin:24px 0;display:grid;grid-template-columns:repeat(3,44px);justify-content:space-between;align-content:space-between;background:#1a6a92;border:5px solid #4a2414;border-radius:12px}
 #hud #mini button{width:42px;min-height:40px;height:40px;padding:0;border-radius:50%;background:#0b0908;border:2px solid #cbbda6}
 #hud #mini button.set{border:3px solid #fff}
@@ -109,7 +110,7 @@ details{margin:0 0 14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
   <fieldset id="fopp"><legend>Opponent</legend><div class="opt" data-k="opp"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button><button data-v="2p">Friend here</button><button data-v="net">Online</button></div></fieldset>
   <div id="online" style="display:none"><label for="nick">Your name</label><input id="nick" maxlength="14" autocomplete="off" placeholder="Shown to the other player"><p id="ost" role="status"></p><div id="oact"></div></div>
   <p id="crules">No 8 ball, two shots a turn, every shot called. Pick a color and stay on it until both its balls are down. Sink the pair on back-to-back shots for 1 point, or both in one shot for 2. A leftover single is a rogue: anyone can play it, but it scores nothing.</p>
-  <details id="rrules"><summary>How to play Rocks</summary><p>No 8 ball, and you shoot until you miss. Sink a color pair on two straight shots for 1 point, or both in one shot for 2, even on the break. A single ball is a rock: no points, but sinking one between pairs keeps your turn going. Don't go at a rock between the two balls of a pair. First to their target wins.</p></details>
+  <details id="rrules"><summary>How to play Rocks</summary><p>No 8 ball, and you shoot until you miss. Sink a color pair on two straight shots for 1 point, or both in one shot for 2, even on the break. A single ball is a rock: no points, but sinking one between pairs keeps your turn going. Don't go at a rock between the two balls of a pair. First to their target wins.</p><p>Combos count: the cue ball can hit any ball first, as long as a ball of your color gets touched. Every scratch or foul gives the other player ball in hand.</p></details>
   <div id="frock"><fieldset><legend>You call</legend><div class="opt" data-k="lv0"><button data-v="0">Color</button><button data-v="1">Pocket</button><button data-v="2">Pro</button></div></fieldset>
   <fieldset><legend>They call</legend><div class="opt" data-k="lv1" id="olv"><button data-v="0">Color</button><button data-v="1">Pocket</button><button data-v="2">Pro</button></div></fieldset>
   <fieldset><legend>Pro target score</legend><div class="opt" data-k="race"><button data-v="12">12</button><button data-v="24">24</button><button data-v="48">48</button></div><p id="rgoal" style="margin:6px 0 0"></p></fieldset></div>
@@ -117,9 +118,9 @@ details{margin:0 0 14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
   <button id="bback" style="width:100%;margin-top:8px">Back to the table</button>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="physics.js?1796928166"></script>
-<script src="rules.js?1796928166"></script>
-<script src="net.js?1796928166"></script>
-<script src="game.js?1796928166"></script>
+<script src="physics.js?1796928751"></script>
+<script src="rules.js?1796928751"></script>
+<script src="net.js?1796928751"></script>
+<script src="game.js?1796928751"></script>
 </body>
 </html>

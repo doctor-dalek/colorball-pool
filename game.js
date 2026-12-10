@@ -109,6 +109,7 @@ const brand = flat(add(new T.PlaneGeometry(0.82, 0.16), new T.MeshBasicMaterial(
 const ribbon = (op, w) => { const m = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: op, depthWrite: false, side: T.DoubleSide })); m.frustumCulled = false; m.wide = w; scene.add(m); return m; };
 const lnCue = ribbon(0.85, 0.0045), lnAfter = ribbon(0.45, 0.004), lnObj = ribbon(0.85, 0.0045);
 const rings = pockets.map(p => flat(add(new T.RingGeometry(p.r + 0.004, p.r + 0.016, 48), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }), { x: p.x, z: -p.y, y: RH + 0.004, recv: false })));
+const callRing = flat(add(new T.RingGeometry(R * 1.12, R * 1.5, 40), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }), { y: 0.0028, recv: false })); callRing.visible = false;
 const ghost = flat(add(new T.RingGeometry(R - 0.003, R, 40), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }), { y: 0.003, recv: false }));
 function setRibbon(m, pts) {
   m.visible = pts.length > 1; if (!m.visible) return; const pos = [], idx = [];
@@ -202,7 +203,7 @@ function prompt(prefix) {
   else if (isRemote()) s = net.opp + ' is lining up a shot';
   else if (!g.broken) s = 'Drag to aim, then pull the cue down and let go to break';
   else if (g.inHand) s = (g.mode === 'p' ? '' : me + (me === 'You' ? ' have' : ' has') + ' ball in hand. ') + 'Drag the cue ball to place it' + (g.mode === 'c' ? ', then shoot ' + (g.color[g.turn] ? Rules.COLORS[g.color[g.turn]] : 'any color') : g.mode === 'r' ? ', then pick any color' : '');
-  else if (g.mode === 'r') s = (me === 'You' ? '' : me + ': ') + (g.chain ? 'Sink the other ' + Rules.COLORS[g.chain] + ' for a point' : g.pend.length ? 'Sink ' + g.pend.map(k => Rules.COLORS[k]).join(' or ') + ' for a point, or switch color' : 'Pick a color or a rock') + ['. Aim at it and shoot', '. Aim, then tap a pocket to call it', g.lock ? '. Your call stands' : '. Call a pocket for both balls'][g.lv[g.turn]];
+  else if (g.mode === 'r') s = (me === 'You' ? '' : me + ': ') + (g.chain ? 'Sink the other ' + Rules.COLORS[g.chain] + ' for a point' : g.pend.length ? 'Sink ' + g.pend.map(k => Rules.COLORS[k]).join(' or ') + ' for a point, or switch color' : 'Pick a color or a rock') + ['. Aim at it and shoot', '. Tap the ball you want, then its pocket', g.lock ? '. Your call stands' : '. Tap each ball, then its pocket'][g.lv[g.turn]];
   else if (g.mode === 'c') { const k = g.color[g.turn]; s = (me === 'You' ? 'Your' : me + ',') + (g.left === 2 ? ' first' : ' second') + ' shot: ' + (k ? Rules.COLORS[k] + (Rules.onTable(g.w).some(i => Rules.rogue(g, Rules.onTable(g.w), i)) ? ' or a rogue' : '') : 'any color') + '. Aim, then tap a pocket to call it'; }
   else s = g.mode === 'p' ? 'Line up any ball' : me === 'You' ? 'Your shot' : me + ' to shoot';
   say(prefix ? prefix + '. ' + s : s, msgFoul);
@@ -213,27 +214,39 @@ const calling = () => called() && g.broken && phase === 'aim' && !g.over;
 const callText = () => g.call.map(c => c.p < 0 ? Rules.COLORS[Rules.color(c.id)] : `the ${c.id} in the ${POCKET[c.p]}`).join(' and ');
 const POCKET = ['bottom left corner', 'top left corner', 'bottom right corner', 'top right corner', 'bottom side', 'top side'];
 function callBalls() { // the pair the shooter is on, or the pair of whatever is being aimed at
-  const on = Rules.onTable(g.w), legal = Rules.targets({ ...g, call: [] }), k = g.mode === 'r' && g.chain ? g.chain : g.call.length ? Rules.color(g.call[0].id) : legal.includes(aimed) ? Rules.color(aimed) : g.color[g.turn]; return on.filter(i => Rules.color(i) === k);
+  const on = Rules.onTable(g.w), legal = Rules.targets({ ...g, call: [] }), k = g.mode === 'r' && g.chain ? g.chain : legal.includes(sel) ? Rules.color(sel) : g.call.length ? Rules.color(g.call[0].id) : legal.includes(aimed) ? Rules.color(aimed) : g.color[g.turn]; return on.filter(i => Rules.color(i) === k);
 }
 function active() { const c = callBalls(); return c.includes(sel) ? sel : c.includes(aimed) ? aimed : c[0] || 0; }
-let callKey = '';
+let callKey = '', tray = false;
+function selectBall(id) { // call this ball, whatever the cue ball is aimed at
+  if (!calling() || isAway()) return; const legal = Rules.targets({ ...g, call: [] });
+  if (g.lock) return say('Your call stands: ' + callText(), true);
+  if (!legal.includes(id)) { if (g.mode === 'r' && g.chain) say('Finish the other ' + Rules.COLORS[g.chain] + ' first', true); return; }
+  sel = id; tray = false; if (byColor()) g.call = [{ id, p: -1 }]; else if (g.call.length && Rules.color(g.call[0].id) !== Rules.color(id)) g.call = [];
+  dirty = true; callKey = ''; callUI(); say(byColor() ? `Calling ${Rules.COLORS[Rules.color(id)]}. Hit it straight or off another ball` : `Calling the ${id}. Tap its pocket, then aim at any ball`);
+}
+function ballAt(x, y, reach) { // the ball nearest this point on the screen
+  let best = null; const v = new T.Vector3(); for (const b of g.w.balls) if (b.on && b.id) { v.set(b.x, R, -b.y).project(cam); if (v.z > 1) continue; const d = Math.hypot((v.x + 1) / 2 * innerWidth - x, (1 - v.y) / 2 * innerHeight - y); if (d < reach && (!best || d < best.d)) best = { d, id: b.id }; }
+  return best;
+}
 function callUI() {
   const on = calling(), ids = on ? callBalls() : [], act = active(), turnDeg = top ? (innerWidth / innerHeight < 0.95 ? -90 : 0) : Math.round(ang / PI * 2) * 90 - 90;
-  const key = JSON.stringify([on, isAway(), ids, act, g.call, top, turnDeg]); if (key === callKey) return; callKey = key;
+  const key = JSON.stringify([on, isAway(), ids, act, g.call, top, turnDeg, tray, g.lock, Rules.onTable(g.w)]); if (key === callKey) return; callKey = key;
   $('call').style.display = on ? '' : 'none'; $('mini').style.display = on && !top && !isAway() && !byColor() ? '' : 'none'; $('mini').style.transform = `rotate(${turnDeg}deg)`;
-  $('chips').innerHTML = ids.length ? ids.map(i => { const c = g.call.find(q => q.id === i); return `<button data-b="${i}" aria-pressed="${i === act}" ${isAway() ? 'disabled' : ''}>${icons([i])} ${Rules.rogue(g, Rules.onTable(g.w), i) ? (g.mode === 'r' ? 'rock' : 'rogue') + (byColor() ? '' : ', ') : byColor() ? Rules.COLORS[Rules.color(i)] : ''}${byColor() ? (c || g.call.some(q => Rules.color(q.id) === Rules.color(i)) ? ', called' : '') : c ? POCKET[c.p] : 'no pocket'}</button>`; }).join('') : '<span>Aim at a ball to call it</span>';
+  $('chips').innerHTML = ids.length ? ids.map(i => { const c = g.call.find(q => q.id === i); return `<button data-b="${i}" aria-pressed="${i === act}" ${isAway() ? 'disabled' : ''}>${icons([i])} ${Rules.rogue(g, Rules.onTable(g.w), i) ? (g.mode === 'r' ? 'rock' : 'rogue') + (byColor() ? '' : ', ') : byColor() ? Rules.COLORS[Rules.color(i)] : ''}${byColor() ? (c || g.call.some(q => Rules.color(q.id) === Rules.color(i)) ? ', called' : '') : c ? POCKET[c.p] : 'no pocket'}</button>`; }).join('') : isAway() ? '' : '<span>Tap a ball to call it</span>';
+  if (on && !isAway() && !g.lock && !(g.mode === 'r' && g.chain)) $('chips').insertAdjacentHTML('beforeend', `<button data-pick="1" aria-expanded="${tray}">${tray ? 'Close' : 'Pick a ball'}</button>` + (tray ? `<div id="tray">${Rules.targets({ ...g, call: [] }).sort((a, b) => Rules.color(a) - Rules.color(b) || a - b).map(i => `<button data-b="${i}" aria-label="Call the ${i}" aria-pressed="${i === act}">${icons([i])}</button>`).join('')}</div>` : ''));
   document.querySelectorAll('#mini button').forEach(b => { const c = g.call.filter(q => q.p === +b.dataset.p); b.style.background = c.length ? hue(c[0].id) : ''; b.classList.toggle('set', !!c.length); });
   rings.forEach((m, i) => { const c = g.call.find(q => q.p === i); m.visible = on && !byColor(); m.material.color.set(c ? hue(c.id) === '#131313' ? '#fff' : hue(c.id) : '#ffffff').convertSRGBToLinear(); m.material.opacity = c ? 1 : 0.3; m.scale.setScalar(c ? 1.12 : 1); });
 }
 function callPocket(p) {
-  if (!calling() || isAway() || byColor()) return; if (g.lock) return say('Your call stands: the ' + g.call.map(c => c.id + ' in the ' + POCKET[c.p]).join(' and '), true); const id = active(); if (!id) return say('Aim at a ball first, then tap its pocket', true);
+  if (!calling() || isAway() || byColor()) return; if (g.lock) return say('Your call stands: the ' + g.call.map(c => c.id + ' in the ' + POCKET[c.p]).join(' and '), true); const id = active(); if (!id) return say('Tap the ball you want first, then its pocket', true);
   const old = g.call.find(c => c.id === id); g.call = g.mode === 'r' && g.lv[g.turn] === 1 ? [] : g.call.filter(c => c.id !== id); if (!old || old.p !== p) g.call.push({ id, p });
   const other = callBalls().find(i => !g.call.some(c => c.id === i)), pro = g.mode === 'r' && g.lv[g.turn] === 2; if (pro && other) sel = other; dirty = true; callKey = ''; callUI();
   say(!g.call.length ? 'Call your shot: tap a pocket' : pro && other ? `Now tap a pocket for the ${other}` : 'Called. Pull the cue to shoot' + (g.mode === 'c' && g.call.length === 1 && other ? `, or tap the ${other} to call it too` : ''));
 }
 function begin(n) { g = n; phase = g.over ? 'over' : 'aim'; cpu = swing = null; falling.clear(); msgFoul = false; orbit = 0; slow = acc = seen = 0; $('msg').style.visibility = ''; setTop(false); topMemo = null; resetShot(); ang = 0; hud(); prompt(); }
 function newGame() { if (net || ol) leave(); begin(Rules.fresh(pick.mode, pick.opp === '2p' ? '2p' : 'cpu', pick.opp, setup())); }
-function resetShot() { setPower(0); tip = { a: 0, b: 0 }; tilt = 0; sel = 0; callKey = ''; $('tilt').value = 0; showSpin(); dirty = true; }
+function resetShot() { setPower(0); tip = { a: 0, b: 0 }; tilt = 0; sel = 0; tray = false; callKey = ''; $('tilt').value = 0; showSpin(); dirty = true; }
 function aimAtBest() { // start each turn facing the nearest legal ball
   const c = cueBall(), ids = Rules.targets(g); let best = null; for (const b of g.w.balls) if (b.on && ids.includes(b.id)) { const d = Math.hypot(b.x - c.x, b.y - c.y); if (!best || d < best.d) best = { d, b }; }
   if (best) ang = Math.atan2(best.b.y - c.y, best.b.x - c.x); dirty = true;
@@ -366,7 +379,7 @@ function updateGuide() {
   }
   [C.leanX, C.leanY, C.dipZ] = lean; aimed = hit ? hit.b : 0; callUI(); if (!guide) return;
   setRibbon(lnCue, p0); setRibbon(lnAfter, p1); setRibbon(lnObj, p2);
-  const good = !hit || g.mode === 'r' && !g.chain && !g.call.length || Rules.targets(g).includes(hit.b), col = good ? 0xffffff : 0xff6a50; for (const m of [lnCue, lnObj, ghost]) m.material.color.setHex(col);
+  const good = !hit || g.mode === 'r' || Rules.targets(g).includes(hit.b), col = good ? 0xffffff : 0xff6a50; for (const m of [lnCue, lnObj, ghost]) m.material.color.setHex(col);
   if (hit) { ghost.visible = true; ghost.position.set(hit.x, 0.003, -hit.y); }
 }
 // ---------------------------------------------------------------- camera
@@ -411,13 +424,13 @@ view.addEventListener('pointermove', e => {
   dirty = true;
 });
 const clampP = p => Math.max(0.1, Math.min(1.35, p)), zoom = f => { dist = Math.max(0.55, Math.min(3, dist * f)); };
-const up = e => { ptrs.delete(e.pointerId); pinch = 0; if (e.type === 'pointerup' && drag && !drag.place && drag.moved < 5 && canAim()) { const p = ground(e), c = cueBall(), pk = p && calling() ? pockets.findIndex(q => Math.hypot(q.x - p.x, q.y - p.y) < 0.11) : -1; if (pk >= 0) callPocket(pk); else if (p && Math.abs(p.x) < HL + 0.1 && Math.abs(p.y) < HW + 0.1 && Math.hypot(p.x - c.x, p.y - c.y) > 0.06) { ang = Math.atan2(p.y - c.y, p.x - c.x); dirty = true; } } drag = null; };
+const up = e => { ptrs.delete(e.pointerId); pinch = 0; if (e.type === 'pointerup' && drag && !drag.place && drag.moved < 5 && canAim()) { const p = ground(e), c = cueBall(), pk = p && calling() ? pockets.findIndex(q => Math.hypot(q.x - p.x, q.y - p.y) < 0.11) : -1; const bl = calling() ? ballAt(e.clientX, e.clientY, pk >= 0 ? 14 : 26) : null; if (bl && bl.id !== sel) selectBall(bl.id); else if (pk >= 0) callPocket(pk); else if (p && Math.abs(p.x) < HL + 0.1 && Math.abs(p.y) < HW + 0.1 && Math.hypot(p.x - c.x, p.y - c.y) > 0.06) { ang = Math.atan2(p.y - c.y, p.x - c.x); dirty = true; } } drag = null; };
 view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
 view.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
 function setPower(p) { power = p; $('fill').style.clipPath = `inset(0 0 ${100 - p * 100}% 0)`; $('stick').style.top = p * 100 + '%'; $('mph').textContent = p > 0.02 ? (speedOf(p) * 2.237).toFixed(1) + ' mph' : 'Pull'; $('power').setAttribute('aria-valuenow', Math.round(p * 100)); dirty = true; }
 function release() { if (power > 0.02 && canAim() && byColor() && calling() && !g.call.length) { const id = active(); if (id) g.call = [{ id, p: -1 }]; }
   const short = calling() && (!g.call.length || (g.mode === 'r' && g.lv[g.turn] === 2 && !g.lock && callBalls().some(i => !g.call.some(c => c.id === i))));
-  if (power > 0.02 && canAim() && short) { setPower(0); say(byColor() ? 'Aim at a ball of your color first' : g.call.length ? 'Pro calls both balls: tap a pocket for the other one' : 'Call your shot first: tap a pocket', true); }
+  if (power > 0.02 && canAim() && short) { setPower(0); say(byColor() ? 'Tap a ball of your color first' : g.call.length ? 'Pro calls both balls: tap a pocket for the other one' : 'Call your shot first: tap a pocket', true); }
   else if (power > 0.02 && canAim()) { swing = { t: 0, from: power, v: speedOf(power), a: tip.a, b: tip.b, el: tilt }; phase = 'swing'; sendShot(); updateGuide(); } else setPower(0); }
 { let y0 = null; const pw = $('power');
   pw.addEventListener('pointerdown', e => { audio(); if (!canAim()) return; pw.setPointerCapture(e.pointerId); y0 = e.clientY; setPower(0); });
@@ -433,7 +446,7 @@ $('tilt').addEventListener('input', e => { if (canAim()) { tilt = e.target.value
 $('bview').onclick = () => setTop(!top); $('bguide').onclick = () => { guide = (guide + 2) % 3; $('bguide').textContent = 'Guide: ' + ['off', 'short', 'full'][guide]; dirty = true; };
 $('bsound').onclick = () => { sound = !sound; $('bsound').textContent = 'Sound: ' + (sound ? 'on' : 'off'); };
 document.querySelectorAll('#mini button').forEach(b => b.onclick = () => callPocket(+b.dataset.p));
-$('chips').onclick = e => { const b = e.target.closest('button'); if (b && canAim()) { sel = +b.dataset.b; if (byColor() && !g.chain) g.call = g.call.length ? [] : [{ id: sel, p: -1 }]; dirty = true; callKey = ''; callUI(); } };
+$('chips').onclick = e => { const b = e.target.closest('button'); if (!b || !canAim()) return; if (b.dataset.pick) { tray = !tray; callKey = ''; callUI(); } else selectBall(+b.dataset.b); };
 const menu = v => { $('menu').classList.toggle('show', v); if (v) { paint(); $('bgo').focus({ preventScroll: true }); $('menu').scrollTop = 0; } else view.focus({ preventScroll: true }); };
 const paint = () => { $('about').textContent = ABOUT[pick.table] + ' ' + PLAYS[pick.felt]; $('crules').style.display = pick.mode === 'c' ? '' : 'none'; $('rrules').style.display = $('frock').style.display = pick.mode === 'r' ? '' : 'none'; $('olv').style.display = pick.mode === 'r' ? '' : 'none'; { const t = [0, 1].map(i => Rules.goal(+pick.race, +pick['lv' + i])); $('rgoal').textContent = `You need ${t[0]}, they need ${t[1]}.`; } document.querySelectorAll('.opt button').forEach(b => b.setAttribute('aria-pressed', pick[b.parentNode.dataset.k] === b.dataset.v)); $('fopp').style.display = pick.mode === 'p' ? 'none' : ''; if (pick.opp === 'net' && pick.mode !== 'p') connect(); online(); };
 document.querySelectorAll('.opt button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.k; pick[k] = b.dataset.v; if (k === 'table') pick.felt = Pool.TABLES[pick.table].felt; if ((k === 'table' || k === 'felt') && !net && !g.broken && !g.shots && phase === 'aim') begin(Rules.fresh(g.mode, g.opp, g.level, setup())); paint(); });
@@ -482,6 +495,7 @@ function frame(dt) {
     cue.rotation.set(0, ang, -phi); cue.position.set(c.x + dy * t.a * R + sp * dx * t.b * R - cp * dx * k, R + cp * t.b * R + sp * k, -(c.y - dx * t.a * R + sp * dy * t.b * R - cp * dy * k)); }
   if (dirty) updateGuide(); else if (phase !== 'aim' && lnCue.visible) updateGuide();
   if (phase !== 'aim') callUI(); else if (isAway()) callUI();
+  { const id = calling() && !isAway() ? active() : 0, b = id && g.w.balls.find(q => q.id === id && q.on); callRing.visible = !!b; if (b) { callRing.position.x = b.x; callRing.position.z = -b.y; callRing.material.opacity = sel === id || g.call.some(c => c.id === id) ? 0.95 : 0.4; } }
   camera(dt); gl.render(scene, cam);
 }
 let last = 0, sum = 0, cnt = 0; const loop = t => { const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; frame(dt);
