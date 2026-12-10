@@ -82,6 +82,8 @@ details{margin:0 0 14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 @media(max-width:480px){.opt.two{grid-template-columns:1fr 1fr}#card h1{font-size:30px}#card h1 svg{width:56px;height:51px}#card{padding:18px 20px}#start{margin:0 -20px;padding:10px 20px}#card button{min-height:42px}fieldset{margin-bottom:10px}}
 @media(max-width:700px){#top{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}#msg{grid-column:1/-1;grid-row:2;font-size:15px}.plq{padding:5px 9px}.plq:last-child{justify-self:stretch}.bi{width:16px;height:16px;line-height:16px;font-size:10px}.bi i{width:10px;height:10px;margin:3px;line-height:10px;font-size:9px}.row{gap:2px}#mini{bottom:176px}#chips button{font-size:15px;padding:0 9px}#low{right:84px;display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px;align-items:center}#spin{display:contents}#spin>div:last-child{order:3;grid-column:1/-1;display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:8px;padding:4px 10px}#spin input{width:auto;flex:1}#btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}#btns button{font-size:16px;padding:0 4px}#power{height:min(38vh,300px)}#pw{width:56px}#cams{bottom:calc(min(38vh,300px) + 52px);grid-template-columns:46px 46px}#btns #bnew{grid-column:1/-1}}
 @media(max-height:520px){#cams{bottom:auto;top:72px;grid-template-columns:repeat(3,48px);grid-auto-flow:row}#cams button{min-height:42px}#cams [data-cam=cue]{order:1}#cams [data-cam=side]{order:2}#cams [data-cam=top]{order:3}#cams [data-zoom]{order:4}#look{order:5}#power{height:42vh}#pad{width:68px;height:68px}}
+#call{position:relative;z-index:2}#hud.picking #cams,#hud.picking #mini{display:none!important}
+@media(max-width:700px) and (max-height:700px) and (orientation:portrait){#power{height:30vh}#cams{bottom:calc(30vh + 48px)}#cams button{min-height:40px}}
 </style>
 </head>
 <body>
@@ -121,9 +123,9 @@ details{margin:0 0 14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
   <button id="bback" style="width:100%;margin-top:8px">Back to the table</button>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="physics.js?1796935424"></script>
-<script src="rules.js?1796935424"></script>
-<script src="net.js?1796935424"></script>
-<script src="game.js?1796935424"></script>
+<script src="physics.js?1796936922"></script>
+<script src="rules.js?1796936922"></script>
+<script src="net.js?1796936922"></script>
+<script src="game.js?1796936922"></script>
 </body>
 </html>

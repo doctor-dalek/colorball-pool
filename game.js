@@ -233,6 +233,7 @@ function ballAt(x, y, reach) { // the ball nearest this point on the screen
   return best;
 }
 function callUI() {
+  $('hud').classList.toggle('picking', tray && (calling() || comboing()) && !isAway()); // the ball list gets the screen to itself
   if (comboing()) return comboUI();
   const on = calling(), ids = on ? callBalls() : [], act = active(), turnDeg = top ? (innerWidth / innerHeight < 0.95 ? -90 : 0) : Math.round((side ? sYaw : ang) / PI * 2) * 90 - 90;
   const key = JSON.stringify([on, isAway(), ids, act, g.call, top, turnDeg, tray, g.lock, Rules.onTable(g.w)]); if (key === callKey) return; callKey = key;
