@@ -422,7 +422,7 @@ view.addEventListener('pointerdown', e => {
   audio(); view.focus({ preventScroll: true }); try { view.setPointerCapture(e.pointerId); } catch (x) {} ptrs.set(e.pointerId, e);
   if (ptrs.size > 1) { drag = null; pinch = 0; return; }
   const p = ground(e), c = cueBall(), place = canAim() && g.inHand && p && Math.hypot(p.x - c.x, p.y - c.y) < (top ? 0.12 : 0.09);
-  drag = { x: e.clientX, y: e.clientY, moved: 0, place, a: p ? Math.atan2(p.y - c.y, p.x - c.x) : 0 };
+  drag = { x: e.clientX, y: e.clientY, moved: 0, t0: e.timeStamp, t: e.timeStamp, v: 0, place, a: p ? Math.atan2(p.y - c.y, p.x - c.x) : 0 };
 });
 view.addEventListener('pointermove', e => {
   if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, e);
@@ -430,14 +430,16 @@ view.addEventListener('pointermove', e => {
   if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
   if (drag.place) { const p = ground(e); if (p) { const c = cueBall(), lim = R + 0.001, x = Math.max(-HL + lim, Math.min(g.kitchen ? -HL / 2 : HL - lim, p.x)), y = Math.max(-HW + lim, Math.min(HW - lim, p.y)); if (Rules.free(g.w, x, y, 0)) { c.x = x; c.y = y; dirty = true; } } return; }
   if (drag.moved < 4) return;
-  const fine = e.shiftKey ? 0.2 : 1;
+  // slow drags turn the cue finely, quick swipes turn it fast; a mostly up-and-down drag only tilts the camera
+  const px = Math.hypot(dx, dy), ms = Math.max(4, e.timeStamp - drag.t); drag.t = e.timeStamp; drag.v += (px / ms - drag.v) * 0.35;
+  const q = Math.max(0, Math.min(1, (drag.v - 0.15) / 1.15)), gain = (0.2 + 0.8 * q * q * (3 - 2 * q)) * (e.shiftKey ? 0.3 : 1);
   if (!canAim()) { orbit += dx * 0.005; if (!top) pitch = clampP(pitch + dy * 0.004); return; }
-  if (top) { const p = ground(e), c = cueBall(); if (p) { const a = Math.atan2(p.y - c.y, p.x - c.x); ang += wrap(a - drag.a) * fine; drag.a = a; } }
-  else { ang -= dx * 0.0028 * fine; pitch = clampP(pitch + dy * 0.004); }
+  if (top) { const p = ground(e), c = cueBall(); if (p) { const a = Math.atan2(p.y - c.y, p.x - c.x); ang += wrap(a - drag.a) * gain * Math.min(1, Math.hypot(p.x - c.x, p.y - c.y) / 0.5); drag.a = a; } }
+  else { if (Math.abs(dy) < Math.abs(dx) * 2.5) ang -= dx * 0.0022 * gain; pitch = clampP(pitch + dy * 0.004); }
   dirty = true;
 });
 const clampP = p => Math.max(0.1, Math.min(1.35, p)), zoom = f => { dist = Math.max(0.55, Math.min(3, dist * f)); };
-const up = e => { ptrs.delete(e.pointerId); pinch = 0; if (e.type === 'pointerup' && drag && !drag.place && drag.moved < 5 && canAim()) { const p = ground(e), c = cueBall(), pk = p && calling() ? pockets.findIndex(q => Math.hypot(q.x - p.x, q.y - p.y) < 0.11) : -1; const bl = calling() ? ballAt(e.clientX, e.clientY, pk >= 0 ? 14 : 26) : null; if (bl && bl.id !== sel) selectBall(bl.id); else if (pk >= 0) callPocket(pk); else if (p && Math.abs(p.x) < HL + 0.1 && Math.abs(p.y) < HW + 0.1 && Math.hypot(p.x - c.x, p.y - c.y) > 0.06) { ang = Math.atan2(p.y - c.y, p.x - c.x); dirty = true; } } drag = null; };
+const up = e => { ptrs.delete(e.pointerId); pinch = 0; if (e.type === 'pointerup' && drag && !drag.place && drag.moved < 4 && e.timeStamp - drag.t0 < 300 && canAim()) { const p = ground(e), c = cueBall(), pk = p && calling() ? pockets.findIndex(q => Math.hypot(q.x - p.x, q.y - p.y) < 0.11) : -1; const bl = calling() ? ballAt(e.clientX, e.clientY, pk >= 0 ? 14 : 26) : null; if (bl && bl.id !== sel) selectBall(bl.id); else if (pk >= 0) callPocket(pk); else if (p && Math.abs(p.x) < HL + 0.1 && Math.abs(p.y) < HW + 0.1 && Math.hypot(p.x - c.x, p.y - c.y) > 0.06) { ang = Math.atan2(p.y - c.y, p.x - c.x); dirty = true; } } drag = null; };
 view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
 view.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
 function setPower(p) { power = p; $('fill').style.clipPath = `inset(0 0 ${100 - p * 100}% 0)`; $('stick').style.top = p * 100 + '%'; $('mph').textContent = p > 0.02 ? (speedOf(p) * 2.237).toFixed(1) + ' mph' : 'Pull'; $('power').setAttribute('aria-valuenow', Math.round(p * 100)); dirty = true; }
@@ -466,7 +468,7 @@ document.querySelectorAll('.opt button').forEach(b => b.onclick = () => { const 
 $('bnew').onclick = () => menu(true); $('bback').onclick = () => menu(false); $('bgo').onclick = () => { audio(); menu(false); newGame(); };
 addEventListener('hashchange', () => { invite = inviteId(); if (invite && !net) { pick.opp = 'net'; menu(true); pump(); } });
 addEventListener('keydown', e => {
-  if (e.key === 'Escape') return menu(false); if (e.target.matches('input,button') || !canAim()) return; const s = e.shiftKey ? 0.0005 : 0.004;
+  if (e.key === 'Escape') return menu(false); if (e.target.matches('input,button') || !canAim()) return; const s = e.shiftKey ? 0.0004 : 0.002;
   if (e.key === 'ArrowLeft') ang += s; else if (e.key === 'ArrowRight') ang -= s; else if (e.key === 'ArrowUp') setPower(Math.min(1, power + 0.02)); else if (e.key === 'ArrowDown') setPower(Math.max(0, power - 0.02)); else if (e.key === ' ' && !e.repeat) release(); else if (e.key === 'v') setTop(!top); else return; e.preventDefault(); dirty = true;
 });
 // ---------------------------------------------------------------- sound
@@ -519,6 +521,6 @@ const start = d => { const going = d && d.g && d.g.w && d.g.opp !== 'net'; if (g
 try { window.claude?.hot?.snapshot?.(() => phase === 'roll' || phase === 'swing' ? {} : { g: JSON.parse(JSON.stringify(g)), pick, ang }); } catch (e) {}
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
 document.fonts?.ready?.then(() => { brand.material.map = brandTex(); brand.material.needsUpdate = true; meshes.forEach((m, id) => { m.material.map = ballTex(id); m.material.needsUpdate = true; }); });
-window.__pool = { get g() { return g; }, get net() { return net; }, get phase() { return phase; }, get power() { return power; }, get aimed() { return aimed; }, aim(a) { ang = a; dirty = true; }, frame, get info() { return gl.info.render; } };
+window.__pool = { get g() { return g; }, get ang() { return ang; }, get net() { return net; }, get phase() { return phase; }, get power() { return power; }, get aimed() { return aimed; }, aim(a) { ang = a; dirty = true; }, frame, get info() { return gl.info.render; } };
 }
 }
