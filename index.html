@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ColorBall Pool™</title>
+<meta name="robots" content="noindex,nofollow"><meta name="description" content="Play Rocks or 8-ball against the computer or a friend."><meta property="og:title" content="ColorBall Pool™"><meta property="og:description" content="Play Rocks or 8-ball against the computer or a friend.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* VOICE game
+   IDEA a late-night tournament table, lit by one lamp
+   PICTURE the 3D table fills the whole screen
+   COLOUR walnut dark, tournament blue cloth, mahogany, ivory, chalk-blue accent
+   TYPE Barlow Condensed + Barlow, like a sports broadcast
+   LAYOUT scores on top, spin bottom left, cue on the right edge, table behind everything */
+:root{color-scheme:dark;--panel:rgba(22,15,12,.82);--edge:rgba(240,225,200,.2);--ink:#f6eedd;--dim:#cbbda6;--blue:#58b7e0;--red:#ff8a70}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#120c0a;color:var(--ink);font:500 16px/1.4 Barlow,system-ui,sans-serif}
+h1,h2,b,button,.cond{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+#view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}
+#view:active{cursor:grabbing}
+#hud{position:fixed;inset:0;pointer-events:none;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#hud button,#hud input,#pad,#power{pointer-events:auto}
+button{font-size:18px;font-weight:600;min-height:44px;padding:0 14px;color:var(--ink);background:var(--panel);border:1px solid var(--edge);border-radius:8px;cursor:pointer}
+button:hover{background:#3a281f}
+button:focus-visible,#pad:focus-visible,#power:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr);gap:12px;align-items:start}
+.plq{background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:7px 12px;max-width:290px;width:100%}
+.plq.on{background:#1c5d7e;border-color:#9fdcf7}
+.plq:last-child{justify-self:end}
+.plq b{display:block;font-size:21px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row{display:flex;gap:3px;min-height:20px;align-items:center;font-size:14px;color:var(--dim);white-space:nowrap}
+.plq.on .row{color:#e6f5fc}
+.bi{width:19px;height:19px;border-radius:50%;flex:none;font:700 11px/19px "Barlow Condensed",sans-serif;text-align:center;color:#fff}
+.bi i{font-style:normal;display:block;width:11px;height:11px;margin:4px;border-radius:50%;background:#fff;color:#111;font-size:10px;line-height:11px}
+#msg{text-align:center;padding:6px 14px;background:var(--panel);border-radius:10px;font-size:16px;max-width:360px;justify-self:center;text-wrap:balance}
+#msg.foul{background:#7d2417}
+#call{display:flex;justify-content:center;margin-top:8px}
+#chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;font-size:15px}
+#chips span:not(.bi){background:var(--panel);border-radius:8px;padding:8px 12px}
+#chips button{display:flex;align-items:center;gap:8px;font-size:16px;padding:0 12px}
+#chips button[aria-pressed=true]{border:2px solid #fff}
+#chips button:disabled{cursor:default}
+#mini{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:150px;width:144px;height:96px;margin:24px 0;display:grid;grid-template-columns:repeat(3,44px);justify-content:space-between;align-content:space-between;background:#1a6a92;border:5px solid #4a2414;border-radius:12px}
+#hud #mini button{width:42px;min-height:40px;height:40px;padding:0;border-radius:50%;background:#0b0908;border:2px solid #cbbda6}
+#hud #mini button.set{border:3px solid #fff}
+#low{position:absolute;left:max(16px,env(safe-area-inset-left));right:96px;bottom:max(12px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+#spin{display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:8px 12px 8px 8px}
+#pad{position:relative;width:88px;height:88px;flex:none;border-radius:50%;touch-action:none;cursor:crosshair;background:radial-gradient(circle at 36% 30%,#fff,#f1e8d4 48%,#b6a88d 100%)}
+#pad::before{content:"";position:absolute;inset:22px;border:1px dashed #8d7f67;border-radius:50%}
+#dot{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px;border-radius:50%;background:#1b76a6;border:2px solid #fff;pointer-events:none}
+#spin label{display:block;font-size:14px;color:var(--dim);white-space:nowrap}
+#spin output{color:var(--ink)}
+input[type=range]{width:104px;height:32px;accent-color:var(--blue);margin:0;display:block}
+#btns{display:flex;gap:8px;flex-wrap:wrap}
+#pw{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:64px;text-align:center}
+#power{position:relative;height:min(46vh,380px);border-radius:12px;background:var(--panel);border:1px solid var(--edge);touch-action:none;cursor:ns-resize;overflow:hidden}
+#fill{position:absolute;inset:0;background:linear-gradient(#58b7e0,#e8c95a 55%,#e2492f);clip-path:inset(0 0 100% 0);opacity:.85}
+#stick{position:absolute;left:50%;top:0;width:12px;height:100%;margin-left:-6px;border-radius:3px;background:linear-gradient(#2d8fc4 0 5px,#f4ecd8 5px 16px,#d8ad6c 16px 55%,#4b1d14 55%);pointer-events:none}
+#pw span{display:block;margin-top:5px;font-size:15px;white-space:nowrap;background:var(--panel);border-radius:6px}
+#menu{position:fixed;inset:0;display:none;place-items:center;background:rgba(10,6,5,.66);padding:16px;overflow:auto}
+#menu.show{display:grid}
+#card{width:min(460px,100%);background:#231713;border:1px solid var(--edge);border-radius:16px;padding:24px}
+#card h1{margin:0 0 4px;font-size:40px;line-height:1.05;font-weight:700}
+#card h1{display:flex;align-items:center;gap:12px;margin-bottom:10px}#card h1 svg{width:76px;height:69px;flex:none}#card sup{font-size:.5em;line-height:0;vertical-align:.7em}
+#online label{display:block;font-weight:600;margin-bottom:6px}#nick{width:100%;height:46px;font:500 18px Barlow,system-ui,sans-serif;color:var(--ink);background:#120c0a;border:1px solid #8d7f67;border-radius:8px;padding:0 12px;margin-bottom:12px}#oact{display:grid;gap:8px}.lnk{width:100%;height:44px;font:500 16px Barlow,sans-serif;color:var(--ink);background:#120c0a;border:1px solid var(--edge);border-radius:8px;padding:0 12px}#card .opt button{padding:0 4px}
+#card p{margin:0 0 14px;color:var(--dim)}
+fieldset{border:0;padding:0;margin:0 0 14px}
+legend{padding:0 0 6px;font-weight:600}
+.opt{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px}
+.opt button[aria-pressed=true]{background:#f6eedd;color:#231713}
+.go{width:100%;min-height:52px;font-size:22px;background:#1f7cab;border-color:#9fdcf7}
+.go:hover{background:#2a91c5}
+#fail{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
+@media(max-width:700px){#top{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}#msg{grid-column:1/-1;grid-row:2;font-size:15px}.plq{padding:5px 9px}.plq:last-child{justify-self:stretch}.bi{width:16px;height:16px;line-height:16px;font-size:10px}.bi i{width:10px;height:10px;margin:3px;line-height:10px;font-size:9px}.row{gap:2px}#mini{bottom:176px}#chips button{font-size:15px;padding:0 9px}#low{right:84px;display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px;align-items:center}#spin{display:contents}#spin>div:last-child{order:3;grid-column:1/-1;display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:8px;padding:4px 10px}#spin input{width:auto;flex:1}#btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}#btns button{font-size:16px;padding:0 4px}#power{height:min(38vh,300px)}#pw{width:56px}}
+@media(max-height:520px){#power{height:42vh}#pad{width:68px;height:68px}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Pool table. Drag to aim, arrow keys for fine aim, up and down for power, space to shoot."></canvas>
+<div id="hud">
+  <div id="top">
+    <div class="plq" id="p0"><b></b><div class="row"></div></div>
+    <div id="msg" role="status">Loading the table…</div>
+    <div class="plq" id="p1"><b></b><div class="row"></div></div>
+  </div>
+  <div id="call" style="display:none"><div id="chips"></div></div>
+  <div id="mini" style="display:none" aria-label="Call a pocket"><button data-p="1" aria-label="Top left corner"></button><button data-p="5" aria-label="Top side"></button><button data-p="3" aria-label="Top right corner"></button><button data-p="0" aria-label="Bottom left corner"></button><button data-p="4" aria-label="Bottom side"></button><button data-p="2" aria-label="Bottom right corner"></button></div>
+  <div id="low">
+    <div id="spin">
+      <div id="pad" tabindex="0" role="group" aria-label="Cue tip position. Drag to add spin, double-click to centre."><div id="dot"></div></div>
+      <div><label for="tilt">Cue tilt <output id="tiltv">0°</output></label><input type="range" id="tilt" min="0" max="60" value="0"><label id="spinv">Centre ball</label></div>
+    </div>
+    <div id="btns"><button id="bview">Top view</button><button id="bguide">Guide: full</button><button id="bsound">Sound: on</button><button id="bnew">New game</button></div>
+  </div>
+  <div id="pw"><div id="power" tabindex="0" role="slider" aria-label="Shot power. Pull down and let go to shoot." aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div><div id="stick"></div></div><span class="cond" id="mph">Pull</span></div>
+</div>
+<div id="menu" role="dialog" aria-modal="true" aria-labelledby="mt"><div id="card">
+  <h1 id="mt"><svg viewBox="2 6 96 87" aria-hidden="true"><path d="M50 20 84 78.8H16z" stroke-linejoin="round" stroke-width="27" stroke="#fff" fill="#fff"/><path d="M50 20 84 78.8H16z" stroke-linejoin="round" stroke-width="20.5" stroke="#fff" fill="#fff"/><circle cx="50.0" cy="20.0" r="8.2" fill="#ffd21f"/><circle cx="41.5" cy="34.7" r="8.2" fill="#0b090d"/><path d="M34.1 31.2h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#ffd21f"/><circle cx="58.5" cy="34.7" r="8.2" fill="#1d63ff"/><circle cx="33.0" cy="49.4" r="8.2" fill="#0b090d"/><path d="M25.6 45.9h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#1d63ff"/><circle cx="67.0" cy="49.4" r="8.2" fill="#f0281e"/><circle cx="24.5" cy="64.1" r="8.2" fill="#8a35d6"/><circle cx="41.5" cy="64.1" r="8.2" fill="#0b090d"/><path d="M34.1 60.6h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#12b85a"/><circle cx="58.5" cy="64.1" r="8.2" fill="#9c1f33"/><circle cx="75.5" cy="64.1" r="8.2" fill="#0b090d"/><path d="M68.1 60.6h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#f0281e"/><circle cx="16.0" cy="78.8" r="8.2" fill="#0b090d"/><path d="M8.6 75.3h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#8a35d6"/><circle cx="33.0" cy="78.8" r="8.2" fill="#12b85a"/><circle cx="50.0" cy="78.8" r="8.2" fill="#0b090d"/><path d="M42.6 75.3h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#9c1f33"/><circle cx="67.0" cy="78.8" r="8.2" fill="#0b090d"/><path d="M59.6 75.3h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#ff8a1c"/><circle cx="84.0" cy="78.8" r="8.2" fill="#ff8a1c"/></svg><span>ColorBall Pool<sup>™</sup></span></h1><p id="msub">Pick a game and rack them up.</p>
+  <fieldset><legend>Game</legend><div class="opt" data-k="mode"><button data-v="r">Rocks</button><button data-v="8">8-ball</button></div></fieldset>
+  <p id="crules">No 8 ball, two shots a turn, every shot called. Pick a color and stay on it until both its balls are down. Sink the pair on back-to-back shots for 1 point, or both in one shot for 2. A leftover single is a rogue: anyone can play it, but it scores nothing.</p>
+  <p id="rrules">No 8 ball, and you shoot until you miss. Sink a color pair on two straight shots for 1 point, or both in one shot for 2, even on the break. A single ball is a rock: no points, but sinking one between pairs keeps your turn going. Don't go at a rock between the two balls of a pair. First to their target wins.</p>
+  <div id="frock"><fieldset><legend>You call</legend><div class="opt" data-k="lv0"><button data-v="0">Color</button><button data-v="1">Pocket</button><button data-v="2">Pro</button></div></fieldset>
+  <fieldset><legend>They call</legend><div class="opt" data-k="lv1" id="olv"><button data-v="0">Color</button><button data-v="1">Pocket</button><button data-v="2">Pro</button></div></fieldset>
+  <fieldset><legend>Pro target score</legend><div class="opt" data-k="race"><button data-v="12">12</button><button data-v="24">24</button><button data-v="48">48</button></div><p id="rgoal" style="margin:6px 0 0"></p></fieldset></div>
+  <fieldset id="fopp"><legend>Opponent</legend><div class="opt" data-k="opp"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button><button data-v="2p">Friend here</button><button data-v="net">Online</button></div></fieldset>
+  <div id="online" style="display:none"><label for="nick">Your name</label><input id="nick" maxlength="14" autocomplete="off" placeholder="Shown to the other player"><p id="ost" role="status"></p><div id="oact"></div></div>
+  <button class="go" id="bgo">Rack them up</button>
+  <button id="bback" style="width:100%;margin-top:8px">Back to the table</button>
+</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="physics.js?1796925173"></script>
+<script src="rules.js?1796925173"></script>
+<script src="net.js?1796925173"></script>
+<script src="game.js?1796925173"></script>
+</body>
+</html>

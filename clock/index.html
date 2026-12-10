@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>ColorBall Pool scoreboard</title>
+<meta name="robots" content="noindex,nofollow"><meta name="description" content="Score, game clock and shot clock for ColorBall Pool."><meta property="og:title" content="ColorBall Pool scoreboard"><meta property="og:description" content="Score, game clock and shot clock for ColorBall Pool.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a bar-room electronic scoreboard
+   IDEA the lit scoreboard on the rail
+   PICTURE the scoreboard itself, dot-matrix scores
+   COLOUR brushed plum-black, lamp yellow, dot green, red bezel
+   TYPE Lexend
+   LAYOUT brand, clock, tools across the top; player, turn, player; inning sheet below */
+:root{color-scheme:dark;--bg:#2b2630;--ink:#f5f1f8;--dim:#bdb4c6;--y:#ffe84d;--g:#6dff1f;--r:#ff3b30;--k:#0b090d;--line:#6f6579}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color:var(--ink);font:500 15px/1.3 Lexend,system-ui,sans-serif;background:repeating-linear-gradient(45deg,#0000 0 9px,#0005 9px 11px),linear-gradient(120deg,#26222b,#4b4354 50%,#29242e);background-color:var(--bg);background-attachment:fixed;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button{font:inherit;font-weight:700;color:inherit;border:0;background:none;padding:0;cursor:pointer;min-height:44px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#app{min-height:100%;height:100%;display:grid;gap:8px;padding:8px 16px 10px;grid-template:"brand clock tools" auto "a mid b" minmax(170px,1fr) "sheet sheet sheet" auto/minmax(0,1fr) 124px minmax(0,1fr)}
+#brand{grid-area:brand;display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;line-height:1.05;letter-spacing:-.01em}
+#brand svg{width:54px;height:49px;flex:none}
+#brand span{white-space:nowrap}
+#brand sup{font-size:.55em;font-weight:700;line-height:0;vertical-align:.65em;margin-left:1px}
+.lamp{background:var(--k);border:2px solid var(--r);color:var(--y);font-weight:500;font-variant-numeric:tabular-nums;line-height:1}
+#clock{grid-area:clock;font-size:32px;border-radius:5px;height:48px;justify-self:center;width:124px}
+.off{color:#b5a63c}
+#tools{grid-area:tools;display:flex;justify-content:flex-end;gap:4px;align-items:center}
+#tools button{width:44px;display:grid;place-items:center;border-radius:10px;background:#fff1}
+#tools button:disabled{opacity:.35}
+#tools svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pl{display:grid;grid-template-rows:auto minmax(60px,1fr) auto;gap:6px;border:2px solid var(--line);border-radius:8px;padding:8px;background:#0003}
+.pl.on{border-color:var(--y);background:#0007;box-shadow:inset 0 0 0 2px var(--y)}
+#a{grid-area:a}#b{grid-area:b}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px}
+.nm{margin:-7px 0;font-weight:700;text-align:left;font-size:22px;line-height:1.15;color:var(--y);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.inn{font-size:14px;white-space:nowrap;color:var(--ink)}
+.sc{position:relative;width:100%;height:100%;min-height:60px}
+.sc svg{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);fill:var(--g)}
+.sc:active svg{opacity:.6}
+.bt{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.bt button{background:#fff2;border-radius:7px;font-size:17px}
+.bt button:active,#tools button:active{background:#fff4}
+#mid{grid-area:mid;display:flex;flex-direction:column;gap:8px;align-items:stretch;justify-content:center;text-align:center}
+#in{font-size:14px;color:var(--dim);display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#in b{display:block;font-size:26px;line-height:1.1;color:var(--g)}
+#shot{border-radius:6px;padding:6px 4px;font-size:30px}
+#shot small{display:block;font-size:13px;font-weight:700;margin-bottom:4px}
+.hot{background:var(--r);color:#fff}
+#end{background:var(--y);color:#17130a;border-radius:8px;min-height:56px;font-size:17px;font-weight:800}
+#end:active{filter:brightness(.85)}
+#sheet{grid-area:sheet;overflow-x:auto;background:#0b090dcc;border-radius:8px}
+table{border-collapse:collapse;min-width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{height:25px;min-width:32px;padding:0 6px;text-align:center;font-weight:500;border-left:1px solid #fff2}
+thead th{color:var(--dim);font-size:13px}
+tbody td{color:var(--g);font-weight:700}
+tbody td.z{color:var(--dim);font-weight:500}
+td.now{background:var(--y);color:#17130a!important}
+tr>:first-child{position:sticky;left:0;background:#17131b;text-align:left;border:0;color:var(--y);max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 10px}
+thead tr>:first-child{color:var(--dim)}
+#msg{position:fixed;left:50%;top:64px;transform:translateX(-50%);background:var(--ink);color:#17131b;padding:10px 16px;border-radius:8px;font-weight:700;max-width:90vw;z-index:5}
+#msg:empty{display:none}
+dialog{border:2px solid var(--line);border-radius:12px;background:#1d1922;color:var(--ink);padding:18px;width:min(440px,calc(100vw - 32px));max-height:calc(100% - 16px);overflow:auto}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 12px;font-size:22px}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.f label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
+input,select{font:500 16px Lexend,system-ui,sans-serif;color:var(--ink);background:var(--k);border:1px solid var(--line);border-radius:7px;height:44px;padding:0 10px;width:100%}
+.ac{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.ac button{flex:1 1 100px;border-radius:8px;background:#fff2;padding:0 12px;white-space:nowrap}
+.ac #go{background:var(--y);color:#17130a}
+@media(min-width:900px) and (min-height:560px){#app{grid-template-columns:minmax(0,1fr) 170px minmax(0,1fr);gap:14px;padding:16px 24px}.nm{font-size:34px}#brand{font-size:24px}#brand svg{width:78px;height:70px}#clock{font-size:44px;width:170px;height:64px}#shot{font-size:52px}#in b{font-size:40px}}
+@media(max-width:599px){#app{grid-template:"brand tools" auto "clock clock" auto "a b" minmax(220px,1fr) "mid mid" auto "sheet sheet" auto/minmax(0,1fr) minmax(0,1fr);padding:10px 16px 16px}#brand span{white-space:normal}#clock{font-size:40px;width:170px;height:58px}#mid{display:grid;grid-template-columns:116px 92px minmax(0,1fr);align-items:stretch}#in{align-self:center}#end{min-height:72px}.hd{display:block}.bt{gap:4px}}
+</style></head><body>
+<main id="app">
+<div id="brand"><svg viewBox="2 6 96 87" aria-hidden="true"><path d="M50 20 84 78.8H16z" stroke-linejoin="round" stroke-width="27" stroke="#fff" fill="#fff"/><path d="M50 20 84 78.8H16z" stroke-linejoin="round" stroke-width="20.5" stroke="#fff" fill="#fff"/><circle cx="50.0" cy="20.0" r="8.2" fill="#ffd21f"/><circle cx="41.5" cy="34.7" r="8.2" fill="#0b090d"/><path d="M34.1 31.2h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#ffd21f"/><circle cx="58.5" cy="34.7" r="8.2" fill="#1d63ff"/><circle cx="33.0" cy="49.4" r="8.2" fill="#0b090d"/><path d="M25.6 45.9h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#1d63ff"/><circle cx="67.0" cy="49.4" r="8.2" fill="#f0281e"/><circle cx="24.5" cy="64.1" r="8.2" fill="#8a35d6"/><circle cx="41.5" cy="64.1" r="8.2" fill="#0b090d"/><path d="M34.1 60.6h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#12b85a"/><circle cx="58.5" cy="64.1" r="8.2" fill="#9c1f33"/><circle cx="75.5" cy="64.1" r="8.2" fill="#0b090d"/><path d="M68.1 60.6h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#f0281e"/><circle cx="16.0" cy="78.8" r="8.2" fill="#0b090d"/><path d="M8.6 75.3h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#8a35d6"/><circle cx="33.0" cy="78.8" r="8.2" fill="#12b85a"/><circle cx="50.0" cy="78.8" r="8.2" fill="#0b090d"/><path d="M42.6 75.3h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#9c1f33"/><circle cx="67.0" cy="78.8" r="8.2" fill="#0b090d"/><path d="M59.6 75.3h14.8a8.2 8.2 0 0 1 0 7h-14.8a8.2 8.2 0 0 1 0-7z" fill="#ff8a1c"/><circle cx="84.0" cy="78.8" r="8.2" fill="#ff8a1c"/></svg><span>ColorBall Pool<sup>™</sup></span></div>
+<button id="clock" class="lamp off" aria-label="Start or pause quarter clock">30:00</button>
+<div id="tools">
+<button id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M8 5 3 10l5 5M3 10h11a6 6 0 0 1 0 12h-3"/></svg></button>
+<button id="full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+<button id="set" aria-label="New game and settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
+</div>
+<section class="pl" id="a"></section>
+<div id="mid"><div id="in"></div><button id="shot" class="lamp off" aria-label="Reset shot clock"><small>Shot clock</small><span id="sv">60</span></button><button id="end">End turn</button></div>
+<section class="pl" id="b"></section>
+<div id="sheet"></div>
+</main>
+<div id="msg" role="status"></div>
+<dialog id="dlg" aria-labelledby="dt"><h2 id="dt">Game settings</h2>
+<div class="f">
+<label>Player 1<input id="n0" maxlength="14" autocomplete="off"></label>
+<label>Player 2<input id="n1" maxlength="14" autocomplete="off"></label>
+<label>Quarter minutes<input id="mm" type="number" inputmode="numeric" min="1" max="180"></label>
+<label>Shot seconds<input id="ss" type="number" inputmode="numeric" min="5" max="300"></label>
+<label>Quarter now<select id="qt"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+<label>Breaks next game<select id="br"><option value="0">Player 1</option><option value="1">Player 2</option></select></label>
+<label style="grid-column:1/-1">Buzzer<select id="snd"><option value="1">On</option><option value="0">Off</option></select></label>
+</div>
+<div class="ac"><button id="no">Cancel</button><button id="save">Save</button><button id="go">New game</button></div>
+</dialog>
+<script>
+{
+const $=i=>document.getElementById(i),KEY='colorball-score-1';
+const fresh=o=>({names:['Player 1','Player 2'],min:30,sec:60,brk:0,snd:1,...o,turns:[{p:+(o&&o.brk||0),n:0}],undo:[],q:1,run:false,left:(o&&o.min||30)*60e3,sh:(o&&o.sec||60)*1e3,at:0});
+const keep=s=>({names:s.names,min:s.min,sec:s.sec,brk:s.brk,snd:s.snd});
+let S;
+const good=s=>s&&Array.isArray(s.turns)&&s.turns.length&&Array.isArray(s.names);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+// at = when the clocks were last started; left and sh are what remained then
+const left=k=>Math.max(0,S[k]-(S.run?Date.now()-S.at:0));
+const hold=()=>{const l=left('left'),h=left('sh');S.left=l;S.sh=h;S.at=Date.now()};
+const cur=()=>S.turns[S.turns.length-1];
+const mine=p=>S.turns.filter(t=>t.p===p);
+const total=p=>mine(p).reduce((a,t)=>a+t.n,0);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const GL=['01110100011000110001100011000101110','00100011000010000100001000010001110','01110100010000100110010001000011111','01110100010000100110000011000101110','00010001100101010010111110001000010','11111100001111000001000011000101110','01110100001000011110100011000101110','11111000010001000100010000100001000','01110100011000101110100011000101110','01110100011000101111000010000101110'];
+const BALL=['#ffd21f','#3d7bff','#ff3b30','#a65cff','#ff8f1f','#1fc463','#d1415c'];
+// each lit dot of a score is a pool ball: solids and black-base stripes, taking turns through the rack's colors
+function dots(n){let o='',x=0,k=0,m=0;for(const c of String(n)){const g=GL[c];for(let i=0;i<35;i++)if(g[i]==='1'){const f=BALL[k%7],st=m++%3===1;k+=3;o+=`<g transform="translate(${(x+i%5+.5).toFixed(2)} ${(i/5|0)+.5})"><circle r=".49" fill="${st?'#0b090d':f}"/>${st?`<path d="M-.39-.3h.78a.49.49 0 0 1 0 .6h-.78a.49.49 0 0 1 0-.6z" fill="${f}"/><circle r=".46" fill="none" stroke="#b9aec4" stroke-width=".05"/>`:''}<circle r=".17" fill="#fff"/><ellipse cx="-.2" cy="-.27" rx=".14" ry=".07" fill="#fff" opacity=".7" transform="rotate(-35 -.2 -.27)"/></g>`}x+=5.8}return`<svg viewBox="0 0 ${(x-.8).toFixed(1)} 7" aria-hidden="true">${o}</svg>`}
+let mt;
+function say(t){$('msg').textContent=t;clearTimeout(mt);mt=setTimeout(()=>$('msg').textContent='',4000)}
+function draw(){
+  const now=cur().p;
+  ['a','b'].forEach((id,p)=>{
+    const el=$(id),k=mine(p).length,n=esc(S.names[p]),t=total(p);
+    el.classList.toggle('on',now===p);
+    el.innerHTML=`<div class="hd"><button class="nm" data-name="${p}" aria-label="Change name, ${n}">${n}</button><div class="inn">${k?'Inning '+k:'Not up yet'}</div></div><button class="sc" data-p="${p}" data-n="1" aria-label="${n}, score ${t}. Add one point">${dots(t)}</button><div class="bt">${[[1,'+1'],[2,'+2']].map(([v,l])=>`<button data-p="${p}" data-n="${v}" aria-label="${n} ${l}">${l}</button>`).join('')}</div>`;
+  });
+  const r=Math.ceil(S.turns.length/2);
+  $('in').innerHTML=`<div>Quarter<b>${S.q}</b></div><div>Inning<b>${r}</b></div>`;
+  const cols=Math.max(9,r+1);let h='<table><thead><tr><th>Inning</th>';
+  for(let i=1;i<=cols;i++)h+=`<th>${i}</th>`;
+  h+='<th>Avg</th></tr></thead><tbody>';
+  for(let p=0;p<2;p++){const m=mine(p);h+=`<tr><th>${esc(S.names[p])}</th>`;for(let i=0;i<cols;i++){const t=m[i];h+=t?`<td class="${t.n?'':'z'} ${t===cur()?'now':''}">${t.n}</td>`:'<td></td>'}h+=`<td class="z">${m.length?(total(p)/m.length).toFixed(2):''}</td></tr>`}
+  $('sheet').innerHTML=h+'</tbody></table>';
+  const nw=$('sheet').querySelector('.now'),sh=$('sheet');
+  if(nw)sh.scrollLeft=Math.max(0,nw.offsetLeft-sh.clientWidth+140);
+  $('undo').disabled=!S.undo.length;
+  tick();
+}
+const mark=()=>{S.undo.push(JSON.stringify(S.turns));if(S.undo.length>200)S.undo.shift()};
+function add(p,n){
+  const t=mine(p).pop();
+  if(!t)return say(S.names[p]+' hasn’t shot yet. Tap End turn first.');
+  mark();t.n+=n;save();draw();
+}
+function shotReset(){hold();S.sh=S.sec*1e3;shotDone=false;lastS=-1}
+let ac=null,lastS=-1,shotDone=false,gameDone=false;
+function wake(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+function beep(f,d,v){if(!ac||!S.snd)return;try{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
+let wl=null;
+async function awake(){try{if(S.run&&!document.hidden&&!wl){wl=await navigator.wakeLock.request('screen');wl.onrelease=()=>wl=null}else if(!S.run&&wl)wl.release()}catch(e){}}
+function tick(){
+  const l=Math.ceil(left('left')/1e3),s=Math.ceil(left('sh')/1e3);
+  $('clock').textContent=(l/60|0)+':'+String(l%60).padStart(2,'0');
+  $('sv').textContent=s;
+  $('clock').classList.toggle('off',!S.run);$('shot').classList.toggle('off',!S.run);
+  $('shot').classList.toggle('hot',S.run&&s<=10);$('clock').classList.toggle('hot',l===0);
+  if(!S.run)return;
+  if(s!==lastS){if(lastS>0&&s>0&&s<=5)beep(880,.12,.15);lastS=s}
+  if(s===0&&!shotDone){shotDone=true;beep(220,.8,.3);say('Shot clock: time’s up')}
+  if(l===0&&!gameDone){hold();S.run=false;beep(160,1.6,.35);if(S.q<4){say('End of quarter '+S.q+'. Tap the clock to start quarter '+(S.q+1)+'.');S.q++;S.left=S.min*60e3}else{gameDone=true;S.left=0;say('Final: '+S.names[0]+' '+total(0)+', '+S.names[1]+' '+total(1))}shotReset();save();awake();draw()}
+}
+document.addEventListener('pointerdown',wake);
+$('app').addEventListener('click',e=>{const m=e.target.closest('[data-name]');if(m){$('set').click();const i=$('n'+m.dataset.name);i.focus();i.select();return}const b=e.target.closest('[data-n]');if(b)add(+b.dataset.p,+b.dataset.n)});
+$('end').onclick=()=>{mark();S.turns.push({p:1-cur().p,n:0});shotReset();save();draw()};
+$('undo').onclick=()=>{const u=S.undo.pop();if(!u)return;const was=S.turns.length;S.turns=JSON.parse(u);if(S.turns.length!==was)shotReset();save();draw()};
+$('clock').onclick=()=>{hold();if(!S.run&&S.left<=0)return say('All four quarters are done. Start a new game in settings.');S.run=!S.run;save();awake();tick()};
+$('shot').onclick=()=>{shotReset();save();tick()};
+$('full').onclick=()=>{const d=document,el=d.documentElement;try{const r=d.fullscreenElement?d.exitFullscreen():el.requestFullscreen?el.requestFullscreen():null;if(!r)say('Full screen isn’t available on this phone.');else r.catch(()=>say('Full screen isn’t available here.'))}catch(x){say('Full screen isn’t available here.')}};
+const D=$('dlg');
+const opts=()=>[...$('br').options].forEach((o,i)=>o.textContent=$('n'+i).value.trim()||'Player '+(i+1));
+$('n0').oninput=$('n1').oninput=opts;
+$('set').onclick=()=>{$('n0').value=S.names[0];$('n1').value=S.names[1];$('mm').value=S.min;$('ss').value=S.sec;$('qt').value=S.q;$('br').value=S.brk;$('snd').value=S.snd;opts();D.showModal()};
+$('no').onclick=()=>D.close();
+const num=(id,lo,hi,d)=>{const v=Math.round(+$(id).value);return v?Math.min(hi,Math.max(lo,v)):d};
+function read(){hold();const m=num('mm',1,180,S.min),s=num('ss',5,300,S.sec);
+  const q=+$('qt').value;if(m!==S.min||q!==S.q){S.left=m*60e3;gameDone=false}if(s!==S.sec){S.sh=s*1e3;shotDone=false}
+  S.q=q;S.min=m;S.sec=s;S.names=[0,1].map(i=>$('n'+i).value.trim()||'Player '+(i+1));S.brk=+$('br').value;S.snd=+$('snd').value}
+$('save').onclick=()=>{read();save();draw();D.close()};
+$('go').onclick=()=>{read();S=fresh(keep(S));lastS=-1;shotDone=gameDone=false;save();awake();draw();D.close()};
+document.addEventListener('visibilitychange',()=>{wl=document.hidden?null:wl;awake();tick()});
+function start(d){
+  let s=d&&d.S;if(!good(s))try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  S=good(s)?{...fresh(keep({...fresh(),...s})),...s}:fresh();
+  gameDone=!S.run&&left('left')<=0;shotDone=left('sh')<=0;draw();setInterval(tick,200);if(!good(s))say('Tap a player’s name to change it.');
+}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>({S}));
+if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data||{});
+}
+</script></body></html>
