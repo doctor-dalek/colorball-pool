@@ -131,16 +131,18 @@ const stainTex = f => { // drawn bed-sized: wear tracks, chalk, burns, rings
     const r = dice(f === 'dirty' ? 77 : 31), px = v => (v + BX) / (2 * BX) * w, py = v => (BY - v) / (2 * BY) * h, m = w / (2 * BX), dirty = f === 'dirty';
     const smudge = (a, b, rad, col, al) => { const g = x.createRadialGradient(px(a), py(b), 0, px(a), py(b), rad * m); g.addColorStop(0, `rgba(${col},${al})`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(px(a) - rad * m, py(b) - rad * m, 2 * rad * m, 2 * rad * m); };
     const pale = '235,225,195', brown = '42,26,12', chalk = '120,190,230';
-    smudge(HL / 2, 0, 0.17, pale, dirty ? 0.3 : 0.24); smudge(-HL / 2, 0, 0.22, pale, dirty ? 0.26 : 0.2); smudge(-0.8, 0.05, 0.3, pale, 0.1); // where every rack and break has been
-    for (let i = 0; i < (dirty ? 50 : 22); i++) smudge((r() - 0.5) * 2.4, (r() - 0.5) * 1.2, 0.05 + r() * 0.22, r() < 0.6 ? brown : pale, 0.03 + r() * (dirty ? 0.1 : 0.05));
-    for (const p of pockets) smudge(p.ax, p.ay, 0.16, brown, dirty ? 0.42 : 0.25); // hands and grime by the pockets
-    x.lineCap = 'round'; for (let i = 0; i < (dirty ? 60 : 24); i++) { const a = -HL / 2 + r() * 0.3, b = (r() - 0.5) * 0.3, d = (r() - 0.5) * 0.5, l = 0.2 + r() * 0.9; x.strokeStyle = `rgba(${pale},${0.03 + r() * 0.07})`; x.lineWidth = 1 + r() * 3; x.beginPath(); x.moveTo(px(a), py(b)); x.lineTo(px(a + Math.cos(d) * l), py(b + Math.sin(d) * l)); x.stroke(); }
+const k = dirty ? 1 : 0.75, foot = HL / 2, head = -HL / 2;
+    smudge(foot + 0.1, 0, 0.26, pale, 0.3 * k); for (let q = 0; q < 5; q++) for (let n = 0; n <= q; n++) { const a = foot + q * 2 * R * 0.866, b = (n - q / 2) * 2 * R; smudge(a, b, 0.05, pale, 0.16 * k); smudge(a, b, 0.009, pale, 0.5 * k); } // the rack, with a dimple under every ball
+    smudge(foot, 0, 0.03, pale, 0.6 * k); for (let q = 0; q < 9; q++) smudge(head + (r() - 0.6) * 0.1, (q / 8 - 0.5) * 0.46, 0.07 + r() * 0.05, pale, 0.13 * k); smudge(head, 0, 0.3, pale, 0.16 * k); smudge(head, 0, 0.12, pale, 0.14 * k); // where the cue ball is broken from
+    for (let q = 0; q < 9; q++) smudge(head + (r() - 0.6) * 0.12, (q / 8 - 0.5) * 0.36 + (r() - 0.5) * 0.04, 0.005 + r() * 0.005, '30,20,12', 0.4 * k); // friction burns off the break
+    smudge((head + foot) / 2, 0, 0.3, pale, 0.09 * k); // where every rack and break has been
+    for (let i = 0; i < (dirty ? 26 : 22); i++) smudge((r() - 0.5) * 2.4, (r() - 0.5) * 1.2, 0.05 + r() * 0.22, r() < 0.6 ? brown : pale, 0.03 + r() * (dirty ? 0.06 : 0.05));
+    for (const p of pockets) smudge(p.ax, p.ay, 0.16, brown, dirty ? 0.3 : 0.25); // hands and grime by the pockets
+    x.lineCap = 'round'; for (let i = 0; i < (dirty ? 44 : 24); i++) { const a = -HL / 2 + r() * 0.3, b = (r() - 0.5) * 0.3, d = (r() - 0.5) * 0.5, l = 0.2 + r() * 0.9; x.strokeStyle = `rgba(${pale},${0.03 + r() * 0.07})`; x.lineWidth = 1 + r() * 3; x.beginPath(); x.moveTo(px(a), py(b)); x.lineTo(px(a + Math.cos(d) * l), py(b + Math.sin(d) * l)); x.stroke(); }
     if (!dirty) return;
-    for (let i = 0; i < 9; i++) { const a = (r() - 0.5) * 2.2, b = (r() < 0.5 ? -1 : 1) * (0.3 + r() * 0.3); x.strokeStyle = `rgba(${brown},${0.22 + r() * 0.2})`; x.lineWidth = 3 + r() * 3; x.beginPath(); x.ellipse(px(a), py(b), 0.036 * m, 0.036 * m, 0, r() * 6, r() * 6 + 4.5); x.stroke(); } // glasses
-    smudge(0.45, -0.28, 0.13, brown, 0.5); smudge(0.52, -0.24, 0.09, brown, 0.4); // somebody's drink
-    for (let i = 0; i < 46; i++) smudge((r() - 0.5) * 2.5, (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.13), 0.01 + r() * 0.035, chalk, 0.18 + r() * 0.25);
-    for (let i = 0; i < 7; i++) { const a = (r() - 0.5) * 2.4, b = (r() - 0.5) * 1.2; smudge(a, b, 0.018, '20,10,4', 0.9); smudge(a, b, 0.007, '0,0,0', 1); } // cigarette burns
-    x.strokeStyle = 'rgba(10,8,6,.55)'; x.lineWidth = 2; for (const [a, b] of [[0.7, 0.2], [-0.35, -0.4]]) { x.beginPath(); x.moveTo(px(a), py(b)); x.lineTo(px(a + 0.05), py(b)); x.lineTo(px(a + 0.05), py(b - 0.045)); x.stroke(); } // little tears
+    for (let i = 0; i < 2; i++) { const a = (r() - 0.5) * 2.2, b = (r() < 0.5 ? -1 : 1) * (0.3 + r() * 0.3); x.strokeStyle = `rgba(${brown},${0.22 + r() * 0.2})`; x.lineWidth = 3 + r() * 3; x.beginPath(); x.ellipse(px(a), py(b), 0.036 * m, 0.036 * m, 0, r() * 6, r() * 6 + 4.5); x.stroke(); } // glasses
+    smudge(0.4, -0.3, 0.11, brown, 0.22); // an old spill
+    for (let i = 0; i < 22; i++) smudge((r() - 0.5) * 2.5, (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.13), 0.01 + r() * 0.035, chalk, 0.14 + r() * 0.16);
   });
   t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.repeat.set(1 / (2 * BX), 1 / (2 * BY)); t.offset.set(0.5, 0.5); return t;
 };
@@ -156,13 +158,13 @@ let shown = '';
 function applyTable() { // make the physics and the look match the game being played
   const t = Pool.setTable(g.tb), key = JSON.stringify(t); if (key === shown) return; const changed = shown !== ''; shown = key; g.tb = t; dirty = true;
   if (HL !== C.HL) { buildTable(); rings.forEach((m, i) => { m.position.x = pockets[i].x; m.position.z = -pockets[i].y; }); }
-  const k = LOOKS[t.id], d = { new: 0, mid: 0, worn: 0.16, dirty: 0.34 }[t.f];
-  clothM.map = once('c' + t.id + t.f, () => t.id === 'pro' && t.f === 'mid' ? cloth : clothTex(mix(t.f === 'new' && t.id === 'pro' ? '#0a72a8' : k.cloth, '#5b5340', d), { new: 0, mid: 0, worn: 900, dirty: 2200 }[t.f])); woodM.map = once('w' + t.id, () => t.id === 'pro' ? wood : woodTex(...k.wood)); woodM.roughness = t.id === 'bar' || t.id === 'old' ? 0.55 : 0.3; floor.material.map = once('f' + t.id, () => t.id === 'pro' ? planks : plankTex(...k.floor));
+  const k = LOOKS[t.id], d = { new: 0, mid: 0, worn: 0.16, dirty: 0.24 }[t.f];
+  clothM.map = once('c' + t.id + t.f, () => t.id === 'pro' && t.f === 'mid' ? cloth : clothTex(mix(t.f === 'new' && t.id === 'pro' ? '#0a72a8' : k.cloth, '#5b5340', d), { new: 0, mid: 0, worn: 900, dirty: 1300 }[t.f])); woodM.map = once('w' + t.id, () => t.id === 'pro' ? wood : woodTex(...k.wood)); woodM.roughness = t.id === 'bar' || t.id === 'old' ? 0.55 : 0.3; floor.material.map = once('f' + t.id, () => t.id === 'pro' ? planks : plankTex(...k.floor));
   stain.visible = t.f === 'worn' || t.f === 'dirty'; if (stain.visible) stainM.map = once('s' + t.f + HL, () => stainTex(t.f)); stainM.needsUpdate = clothM.needsUpdate = woodM.needsUpdate = floor.material.needsUpdate = true;
   scene.background.copy(lin(k.bg)); scene.fog.color.copy(lin(k.bg)); spot.color.copy(lin(k.spot)); spot.intensity = k.power; hemi.intensity = k.hemi;
   neonL.intensity = neonR.intensity = k.neon ? 0.5 : 0; if (k.neon) { neonL.color.copy(lin(k.neon[1])); neonR.color.copy(lin(k.neon[0])); }
   walls.visible = !!k.wall; if (k.wall) walls.children.forEach((e, i) => { const c = k.neon && k.neon[i % 2]; e.material.map = once('wall' + k.wall + (c || ''), () => tex(1536, 512, (x, w, h) => wallArt[k.wall](x, w, h, c))); e.material.needsUpdate = true; });
-  brand.material.opacity = { new: 0.6, mid: 0.6, worn: 0.4, dirty: 0.3 }[t.f]; const grime = t.f === 'dirty' ? 1 : t.f === 'worn' ? 0.4 : 0;
+  brand.material.opacity = { new: 0.6, mid: 0.6, worn: 0.4, dirty: 0.3 }[t.f]; const grime = t.f === 'dirty' ? 0.7 : t.f === 'worn' ? 0.4 : 0;
   meshes.forEach(m => { m.material.color.setRGB(1 - 0.1 * grime, 1 - 0.14 * grime, 1 - 0.24 * grime); m.material.roughness = 0.14 + 0.22 * grime; m.material.clearcoat = 1 - 0.6 * grime; });
 }
 const tableName = t => LOOKS[t.id].name + (t.f === Pool.TABLES[t.id].felt ? '' : ', ' + FELT[t.f] + ' felt');
