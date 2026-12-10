@@ -177,7 +177,7 @@ var Pool = (function () {
     const n2 = Math.min(0, vn - cN * J - sN * f2), t2 = vt + f1, k = 2.5 / R, wn2 = wn - k * sN * f1, wt2 = wt - k * f2;
     b.vx = n2 * nx - t2 * ny; b.vy = n2 * ny + t2 * nx;
     b.wx = wn2 * nx - wt2 * ny; b.wy = wn2 * ny + wt2 * nx; b.wz += k * cN * f1;
-    if (vn > 0.01) w.ev.push({ k: 'rail', a: b.id, v: vn, t: w.t });
+    if (vn > 0.01) w.ev.push({ k: 'rail', a: b.id, v: vn, t: w.t, x: b.x, y: b.y });
   }
 
   function step(w, dt) {

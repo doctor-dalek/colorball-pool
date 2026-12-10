@@ -130,8 +130,25 @@ var Rules = (function () {
   const free = (w, x, y, skip) => Math.abs(x) <= C.HL - R && Math.abs(y) <= C.HW - R && !w.balls.some(b => b.on && b.id !== skip && Math.hypot(b.x - x, b.y - y) < 2 * R + 1e-4);
   function put(w, id, x, y, dir) { const b = w.balls.find(q => q.id === id); while (!free(w, x, y, id) && Math.abs(x) < C.HL) x += dir * 0.004;
     Object.assign(b, { x, y, vx: 0, vy: 0, wx: 0, wy: 0, wz: 0, on: true, m: false, pocket: -1 }); }
+  // ---- the lag: each player in turn shoots to the far rail and back, closest to the near rail breaks
+  function lagSet(g) { for (const b of g.w.balls) { b.on = b.id === 0; b.vx = b.vy = b.wx = b.wy = b.wz = 0; b.m = false; } Object.assign(g.w.balls[0], { x: -C.HL / 2, y: g.turn ? 0.2 : -0.2, pocket: -1 }); g.broken = g.inHand = g.kitchen = false; }
+  function startLag(g) { g.turn = 0; g.lag = { d: [null, null], at: [null, null] }; lagSet(g); return g; }
+  function lagResult(w) { // distance left to the near rail, or why it does not count
+    const c = w.balls[0]; let foot = false, head = false, why = '';
+    for (const e of w.ev) { if (e.k === 'pot') why = 'it went in a pocket'; else if (e.k === 'rail' && !e.a) { if (e.x > C.HL - R - 0.03) { if (head) why = why || 'it hit the far rail twice'; foot = true; } else if (e.x < -C.HL + R + 0.03) head = true; else why = why || 'it hit a side rail'; } }
+    if (!foot) why = why || 'it did not reach the far rail';
+    return { d: Math.max(0, c.x + C.HL - R), why };
+  }
+  function settleLag(g, ev) {
+    const t = g.turn, q = lagResult({ balls: g.w.balls, ev }), L = g.lag, r = { pots: [], foul: '', cont: false, win: false, lose: false, lag: { d: q.d, why: q.why, won: -1, again: false } };
+    L.d[t] = q.why ? 99 : q.d; L.at[t] = q.why ? null : [g.w.balls[0].x, g.w.balls[0].y];
+    if (!t) { g.turn = 1; lagSet(g); return r; }
+    if (Math.abs(L.d[0] - L.d[1]) < 0.001) { r.lag.again = true; startLag(g); return r; }
+    r.lag.won = g.turn = L.d[0] < L.d[1] ? 0 : 1; g.lag = null; g.w = world(rackFor(g.mode)); g.inHand = g.kitchen = true; return r;
+  }
   // the inning sheet: one line per visit to the table. n = points (balls in 8-ball), s = shots after the break, m = shots that kept the turn, b = balls sunk, f = fouls
   function settle(g, ev, before) {
+    if (g.lag) return settleLag(g, ev);
     const t = g.turn, broke = g.broken, r = play(g, ev, before); if (g.mode === 'p') return r;
     let e = g.log[g.log.length - 1]; if (!e || e.p !== t) g.log.push(e = { p: t, n: 0, s: 0, m: 0, b: 0, f: 0 });
     const grp = g.groups[t], mine = r.pots.filter(i => i === 8 ? r.win : !grp || type(i) === grp);
@@ -215,6 +232,11 @@ var Rules = (function () {
   }
   // generator: yields often so the page stays smooth, returns {ang,v,a,b,place}
   function* think(g) {
+    if (g.lag) { // find the speed that comes back closest, then wobble like anyone would
+      let best = { d: 99, v: 3 }; for (let v = 1.6; v < 5.5; v += 0.15) { const q = lagResult(simulate(g.w, 0, v, 0, 0, 30)); if (!q.why && q.d < best.d) best = { d: q.d, v }; yield; }
+      const z = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.283 * Math.random());
+      return { ang: 0, v: best.v * (1 + z * ({ easy: 0.06, medium: 0.03, hard: 0.012 }[g.level] || 0.06)), a: 0, b: 0, place: null, call: [] };
+    }
     const w = clone(g.w), cue = w.balls[0], ids = targets(g), before = onTable(w), sure = { easy: 0, medium: 1, hard: 2 }[g.level] || 0;
     let place = null;
     if (!g.broken) { const y = (Math.random() - 0.5) * 0.3; return { ang: Math.atan2(-y, C.HL), v: 8.4 + sure * 0.4, a: 0, b: 0, place: g.inHand ? { x: -C.HL / 2, y } : null }; }
@@ -240,5 +262,5 @@ var Rules = (function () {
     best.ang += gauss * [0.017, 0.007, 0.0015][sure]; best.v *= 1 + (Math.random() - 0.5) * [0.25, 0.12, 0.04][sure];
     return best;
   }
-  return { type, color, goal, rogue, COLORS, onTable, fresh, targets, judge, settle, stats, free, put, think, still, simulate };
+  return { type, color, goal, rogue, COLORS, onTable, fresh, targets, judge, settle, stats, startLag, lagResult, free, put, think, still, simulate };
 })();

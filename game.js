@@ -110,6 +110,7 @@ const ribbon = (op, w) => { const m = new T.Mesh(new T.BufferGeometry(), new T.M
 const lnCue = ribbon(0.85, 0.0045), lnAfter = ribbon(0.45, 0.004), lnObj = ribbon(0.85, 0.0045);
 const rings = pockets.map(p => flat(add(new T.RingGeometry(p.r + 0.004, p.r + 0.016, 48), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }), { x: p.x, z: -p.y, y: RH + 0.004, recv: false })));
 const callRing = flat(add(new T.RingGeometry(R * 1.12, R * 1.5, 40), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }), { y: 0.0028, recv: false })); callRing.visible = false;
+const lagRing = flat(add(new T.RingGeometry(R * 0.75, R * 1.15, 40), new T.MeshBasicMaterial({ color: 0xffe84d, transparent: true, opacity: 0.95, depthWrite: false }), { y: 0.0028, recv: false })); lagRing.visible = false; // where the first player's lag stopped
 const ghost = flat(add(new T.RingGeometry(R - 0.003, R, 40), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }), { y: 0.003, recv: false }));
 function setRibbon(m, pts) {
   m.visible = pts.length > 1; if (!m.visible) return; const pos = [], idx = [];
@@ -178,7 +179,7 @@ let phase = 'aim', ang = 0, power = 0, tip = { a: 0, b: 0 }, tilt = 0, guide = 2
 let held = false, side = false, look = false, reframe = false, zm = 1, pan = { x: 0, y: 0 }, sYaw = 0, sPitch = 0.5, sDist = 2, camD = 2;
 let aimed = 0, sel = 0, pitch = 0.4, dist = 1.35, orbit = 0, topMemo = null, cpu = null, swing = null, acc = 0, seen = 0, slow = 0, lastV = 0;
 const falling = new Map(), maxV = 9.6;
-const speedOf = p => 0.15 + Math.pow(p, 1.8) * (maxV - 0.15);
+const speedOf = p => g.lag ? 0.5 + p * 4.5 : 0.15 + Math.pow(p, 1.8) * (maxV - 0.15);
 const cueBall = () => g.w.balls[0], isCpu = () => g.opp === 'cpu' && g.turn === 1 && g.mode !== 'p', canAim = () => phase === 'aim' && !isAway() && !$('menu').classList.contains('show');
 const name = t => g.mode === 'p' ? 'Practice' : net ? (t === net.seat ? 'You' : net.opp) : g.opp === 'cpu' ? (t ? 'Computer' : 'You') : (g.mode === 'c' ? 'Team ' : 'Player ') + (t + 1);
 
@@ -195,7 +196,7 @@ function hud() {
     else if (!grp) h = g.broken ? 'Open table' : 'To break'; else { const own = on.filter(i => Rules.type(i) === grp); h = icons(own.length ? own : on.includes(8) ? [8] : []); }
     if (g.mode === 'c') { const own = on.filter(i => Rules.color(i) === g.color[t]); el.children[0].textContent = name(t) + ': ' + g.score[t]; h = !g.broken ? (g.turn === t ? 'To break' : 'Waiting') : own.length ? 'On ' + Rules.COLORS[g.color[t]] + ' ' + icons(own) : 'Any color'; }
     else if (g.mode === 'r') { el.children[0].textContent = `${name(t)}: ${g.score[t]} of ${g.tgt[t]}`; const k = g.turn === t ? g.chain ? [g.chain] : g.pend : []; h = !g.broken && g.turn === t ? 'To break' : k.length ? (g.chain ? 'Finish ' : 'Can claim ') + icons(on.filter(i => k.includes(Rules.color(i)))) : HOW[g.lv[t]]; }
-    else if (!g.broken && g.mode !== 'p') h = g.turn === t ? 'To break' : 'Waiting'; el.children[1].innerHTML = h;
+    else if (!g.broken && g.mode !== 'p') h = g.turn === t ? 'To break' : 'Waiting'; if (g.lag) { el.children[0].textContent = name(t); const d = g.lag.d[t]; h = d !== null ? d > 90 ? 'Lag missed' : inches(d) + ' away' : g.turn === t ? 'Lagging' : 'Waiting'; } el.children[1].innerHTML = h;
   }
 }
 // ---- innings and stats: a small button that opens a sheet like the scoreboard's
@@ -204,8 +205,8 @@ const mmss = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) 
 const inningNo = () => { const e = g.log[g.log.length - 1], n = g.log.filter(x => x.p === g.turn).length; return Math.max(1, e && e.p === g.turn ? n : g.over ? n : n + 1); };
 function statsTime(dt) {
   if (!g.over && !$('menu').classList.contains('show')) { g.ms += dt * 1000; if (phase === 'aim') shotMs += dt * 1000; }
-  const k = [mmss(g.ms), mmss(shotMs), inningNo()].join(); if (k === lastSec) return; lastSec = k;
-  $('bstat').textContent = `Inning ${inningNo()}, ${mmss(g.ms)}`; if (!$('stats').hidden) { $('stg').textContent = mmss(g.ms); $('sts').textContent = mmss(shotMs); $('sti').textContent = inningNo(); }
+  const k = [mmss(g.ms), mmss(shotMs), inningNo(), !!g.lag].join(); if (k === lastSec) return; lastSec = k;
+  $('bstat').textContent = g.lag ? 'Lag' : `Inning ${inningNo()}, ${mmss(g.ms)}`; if (!$('stats').hidden) { $('stg').textContent = mmss(g.ms); $('sts').textContent = mmss(shotMs); $('sti').textContent = inningNo(); }
 }
 function statsUI() {
   $('bstat').style.display = g.mode === 'p' ? 'none' : ''; if ($('stats').hidden) return;
@@ -226,10 +227,12 @@ function openPanel(p) { // one drawer open at a time; it closes itself when left
 function tidy() { // clear the screen while a shot is being lined up or played
   const away = isAway() && !g.over, c = $('hud').classList; c.toggle('quiet', phase === 'roll' || (phase === 'swing' && !away) || (phase === 'aim' && (power > 0.02 || !!(drag && drag.moved > 6)))); c.toggle('away', away); }
 function say(s, foul) { fadeMsg(); $('msg').textContent = s; $('msg').classList.toggle('foul', !!foul); }
+const inches = d => { const v = Math.round(d * 39.37 * 10) / 10; return v + (v === 1 ? ' inch' : ' inches'); };
 function prompt(prefix) {
   const me = g.opp === 'cpu' && g.mode !== 'p' ? (isCpu() ? 'Computer' : 'You') : name(g.turn); let s;
   if (isCpu()) s = 'Computer is lining up a shot';
   else if (isRemote()) s = net.opp + ' is lining up a shot';
+  else if (g.lag) s = (me === 'You' ? '' : me + ': ') + (g.turn ? 'Now lag: hit the far rail and roll back as close to this end as you can' : 'Lag for the break: hit the far rail and roll back. Closest to this end breaks');
   else if (!g.broken) s = 'Drag to aim, then pull the cue down and let go to break';
   else if (g.inHand) s = (g.mode === 'p' ? '' : me + (me === 'You' ? ' have' : ' has') + ' ball in hand. ') + 'Drag the cue ball to place it' + (g.mode === 'p' ? ', or line up any ball' : g.mode === 'c' ? ', then shoot ' + (g.color[g.turn] ? Rules.COLORS[g.color[g.turn]] : 'any color') : g.mode === 'r' ? ', then pick any color' : '');
   else if (g.mode === 'r') s = (me === 'You' ? '' : me + ': ') + (g.chain ? 'Sink the other ' + Rules.COLORS[g.chain] + ' for a point' : g.pend.length ? 'Sink ' + g.pend.map(k => Rules.COLORS[k]).join(' or ') + ' for a point, or switch color' : 'Pick a color or a rock') + ['. Aim at it and shoot', '. Tap the ball you want, then its pocket', g.lock ? '. Your call stands' : '. Tap each ball, then its pocket'][g.lv[g.turn]];
@@ -304,7 +307,7 @@ function practiceUI() {
   rings.forEach(m => m.visible = false); $('mini').style.display = 'none'; $('call').style.display = on ? '' : 'none';
   $('chips').innerHTML = `<button data-prac="move" aria-pressed="${moving}">${moving ? 'Done moving' : 'Move balls'}</button><button data-prac="back" ${past.length ? '' : 'disabled'}>Undo shot</button><button data-prac="rack">Rack again</button>`;
 }
-function newGame() { if (net || ol) leave(); if (pick.mode === 'p') return begin(practice()); begin(Rules.fresh(pick.mode, pick.opp === '2p' ? '2p' : 'cpu', pick.opp, setup())); }
+function newGame() { if (net || ol) leave(); if (pick.mode === 'p') return begin(practice()); begin(Rules.startLag(Rules.fresh(pick.mode, pick.opp === '2p' ? '2p' : 'cpu', pick.opp, setup()))); }
 function resetShot() { setPower(0); tip = { a: 0, b: 0 }; tilt = 0; sel = 0; shotMs = 0; tray = wantPad = false; if (side && !held) reframe = true; callKey = ''; $('tilt').value = 0; showSpin(); dirty = true; }
 function aimAtBest() { // start each turn facing the nearest legal ball
   const c = cueBall(), ids = Rules.targets(g); let best = null; for (const b of g.w.balls) if (b.on && ids.includes(b.id)) { const d = Math.hypot(b.x - c.x, b.y - c.y); if (!best || d < best.d) best = { d, b }; }
@@ -320,10 +323,11 @@ function finish() {
   if (isRemote()) { g.w.ev.length = 0; seen = 0; phase = 'wait'; pump(); return; } // the shooter's device has the result
   const by = g.turn, r = Rules.settle(g, g.w.ev.slice(), before); g.w.ev.length = 0; seen = 0; phase = g.over ? 'over' : 'aim'; msgFoul = !!r.foul; $('msg').style.visibility = '';
   if (g.mode === 'p' && !Rules.onTable(g.w).length) { const n = g.potted, s = g.shots; newGame(); say(`Table cleared: ${n} balls in ${s} shots. Racked again`); return; }
-  resetShot(); after(r, by); if (net) { net.k++; sync({ by, foul: r.foul, group: r.group, points: r.points || 0, rogue: !!r.rogue, pots: r.pots, made: r.made || null, lose: !!r.lose, rerack: !!r.rerack, uncalled: r.uncalled || [] }); }
+  resetShot(); after(r, by); if (net) { net.k++; sync({ by, foul: r.foul, group: r.group, points: r.points || 0, rogue: !!r.rogue, pots: r.pots, made: r.made || null, lose: !!r.lose, rerack: !!r.rerack, uncalled: r.uncalled || [], lag: r.lag || null }); }
 }
 function after(r, by) { // say what the shot meant
   const who = g.mode !== 'p' && (g.opp === 'cpu' ? by === 1 : net ? by !== net.seat : false); hud();
+  if (r.lag) { ang = 0; const L = r.lag, n = name(by), you = n === 'You', w = L.won < 0 ? '' : name(L.won) === 'You' ? 'You win the lag' : name(L.won) + ' wins the lag'; return prompt((L.why ? `${you ? 'Your' : n + '’s'} lag doesn’t count, ${L.why}` : `${n} stopped ${inches(L.d)} from the rail`) + (L.again ? '. No winner, lag again' : w ? '. ' + w : '')); }
   if (g.over) {
     const w = g.opp === 'cpu' ? (g.winner ? 'The computer wins' : 'You win') : (name(g.winner) === 'You' ? 'You win' : name(g.winner) + ' wins'), why = r.lose ? (g.mode === '8' ? ' because the 8 went down early or on a foul' : '') : g.mode === '9' ? ' with the 9' : ' with the 8';
     if (g.mode === 'c') { const hi = Math.max(...g.score), lo = Math.min(...g.score); return say(g.winner < 0 ? `It's a tie, ${hi} points each. Press New game to play again` : `${w} ${hi} to ${lo}${hi === lo ? ', by sinking more balls' : ''}. Press New game to play again`); }
@@ -349,16 +353,17 @@ const pub = () => { if (room) room.presence({ ol: ol ? JSON.parse(JSON.stringify
 const saved = () => { try { const s = JSON.parse(localStorage.getItem(SAVE)); return s && s.gid && Date.now() - s.t < 864e5 && unpack(s.s) ? s : null; } catch (e) { return null; } };
 const keep = () => { try { if (net && !g.over) localStorage.setItem(SAVE, JSON.stringify({ gid: net.gid, seat: net.seat, opp: net.opp, k: net.k, s: pack(g), t: Date.now() })); else localStorage.removeItem(SAVE); } catch (e) {} };
 const round = v => Math.round(v * 1e6) / 1e6;
-function pack(g) { return { lg: g.log.slice(-200).map(e => [e.p, e.n, e.s, e.m, e.b, e.f]), ms: Math.round(g.ms), tb: g.tb, m: g.mode, t: g.turn, gr: g.groups, br: g.broken, ih: g.inHand, kt: g.kitchen, ov: g.over, wn: num(g.winner, -1), sh: g.shots, po: g.potted, co: g.color, sc: g.score, su: g.sunk, cl: g.call, ch: g.chain, lf: g.left, fs: g.first || 0, lv: g.lv, tg: g.tgt, pd: g.pend, rk: g.rk, lk: !!g.lock, b: g.w.balls.map(b => [b.id, round(b.x), round(b.y), b.on ? 1 : 0, b.pocket]) }; }
+function pack(g) { return { la: g.lag || null, lg: g.log.slice(-200).map(e => [e.p, e.n, e.s, e.m, e.b, e.f]), ms: Math.round(g.ms), tb: g.tb, m: g.mode, t: g.turn, gr: g.groups, br: g.broken, ih: g.inHand, kt: g.kitchen, ov: g.over, wn: num(g.winner, -1), sh: g.shots, po: g.potted, co: g.color, sc: g.score, su: g.sunk, cl: g.call, ch: g.chain, lf: g.left, fs: g.first || 0, lv: g.lv, tg: g.tgt, pd: g.pend, rk: g.rk, lk: !!g.lock, b: g.w.balls.map(b => [b.id, round(b.x), round(b.y), b.on ? 1 : 0, b.pocket]) }; }
 function unpack(s) { // comes from another device: take nothing on trust
   if (!s || !GAMES[s.m] || !Array.isArray(s.b)) return null;
   const n = Rules.fresh(s.m, 'net', '', { tb: s.tb }), two = (a, d) => [0, 1].map(i => num(a && a[i], d)), seat = v => v === 1 ? 1 : 0, lim = (v, m) => Math.max(-m, Math.min(m, v));
   for (const b of n.w.balls) { const q = s.b.find(q => Array.isArray(q) && q[0] === b.id); if (!q || !Number.isFinite(q[1]) || !Number.isFinite(q[2])) return null; b.x = lim(q[1], C.HL + 0.1); b.y = lim(q[2], C.HW + 0.1); b.on = !!q[3]; b.pocket = num(q[4], -1); const was = g.w.balls.find(o => o.id === b.id); if (was) b.q = was.q; }
   const ids = n.w.balls.map(b => b.id);
   const cnt = v => Math.max(0, Math.min(999, Math.round(num(v, 0))));
-  return Object.assign(n, { log: (Array.isArray(s.lg) ? s.lg : []).slice(-200).filter(Array.isArray).map(e => ({ p: seat(e[0]), n: cnt(e[1]), s: cnt(e[2]), m: cnt(e[3]), b: cnt(e[4]), f: cnt(e[5]) })), ms: Math.max(0, num(s.ms, 0)), tb: Pool.tableOf(s.tb), turn: seat(s.t), groups: [0, 1].map(i => ['solid', 'stripe'].includes(s.gr && s.gr[i]) ? s.gr[i] : null), broken: !!s.br, inHand: !!s.ih, kitchen: !!s.kt, over: !!s.ov, winner: num(s.wn, -1), shots: num(s.sh, 0), potted: num(s.po, 0), color: two(s.co, 0), score: two(s.sc, 0), sunk: two(s.su, 0), call: (Array.isArray(s.cl) ? s.cl : []).filter(c => c && ids.includes(c.id) && (pockets[c.p] || c.p === -1)).slice(0, 2).map(c => ({ id: c.id, p: c.p })), chain: num(s.ch, 0), left: num(s.lf, 2), first: seat(s.fs), lv: two(s.lv, 1).map(v => v === 0 || v === 2 ? v : 1), tgt: two(s.tg, 6), pend: (Array.isArray(s.pd) ? s.pd : []).filter(v => v > 0 && v < 8).slice(0, 7), rk: num(s.rk, 1), lock: !!s.lk });
+  const pt = a => Array.isArray(a) && Number.isFinite(a[0]) && Number.isFinite(a[1]) ? [lim(a[0], C.HL), lim(a[1], C.HW)] : null;
+  return Object.assign(n, { lag: s.la && Array.isArray(s.la.d) && Array.isArray(s.la.at) ? { d: [0, 1].map(i => num(s.la.d[i], null)), at: [0, 1].map(i => pt(s.la.at[i])) } : null, log: (Array.isArray(s.lg) ? s.lg : []).slice(-200).filter(Array.isArray).map(e => ({ p: seat(e[0]), n: cnt(e[1]), s: cnt(e[2]), m: cnt(e[3]), b: cnt(e[4]), f: cnt(e[5]) })), ms: Math.max(0, num(s.ms, 0)), tb: Pool.tableOf(s.tb), turn: seat(s.t), groups: [0, 1].map(i => ['solid', 'stripe'].includes(s.gr && s.gr[i]) ? s.gr[i] : null), broken: !!s.br, inHand: !!s.ih, kitchen: !!s.kt, over: !!s.ov, winner: num(s.wn, -1), shots: num(s.sh, 0), potted: num(s.po, 0), color: two(s.co, 0), score: two(s.sc, 0), sunk: two(s.su, 0), call: (Array.isArray(s.cl) ? s.cl : []).filter(c => c && ids.includes(c.id) && (pockets[c.p] || c.p === -1)).slice(0, 2).map(c => ({ id: c.id, p: c.p })), chain: num(s.ch, 0), left: num(s.lf, 2), first: seat(s.fs), lv: two(s.lv, 1).map(v => v === 0 || v === 2 ? v : 1), tgt: two(s.tg, 6), pend: (Array.isArray(s.pd) ? s.pd : []).filter(v => v > 0 && v < 8).slice(0, 7), rk: num(s.rk, 1), lock: !!s.lk });
 }
-function outcome(r) { const list = v => (Array.isArray(v) ? v : []).filter(Number.isFinite).slice(0, 16); return r && typeof r === 'object' ? { by: r.by === 1 ? 1 : 0, foul: String(r.foul || '').slice(0, 80), group: ['solid', 'stripe'].includes(r.group) ? r.group : null, points: num(r.points, 0), rogue: !!r.rogue, pots: list(r.pots), made: r.made ? list(r.made) : undefined, lose: !!r.lose, rerack: !!r.rerack, uncalled: list(r.uncalled) } : null; }
+function outcome(r) { const list = v => (Array.isArray(v) ? v : []).filter(Number.isFinite).slice(0, 16); return r && typeof r === 'object' ? { by: r.by === 1 ? 1 : 0, foul: String(r.foul || '').slice(0, 80), group: ['solid', 'stripe'].includes(r.group) ? r.group : null, points: num(r.points, 0), rogue: !!r.rogue, pots: list(r.pots), made: r.made ? list(r.made) : undefined, lose: !!r.lose, rerack: !!r.rerack, uncalled: list(r.uncalled), lag: r.lag && typeof r.lag === 'object' ? { d: num(r.lag.d, 0), why: String(r.lag.why || '').slice(0, 60), won: r.lag.won === 0 || r.lag.won === 1 ? r.lag.won : -1, again: !!r.lag.again } : null } : null; }
 function connect() {
   if (room || roomState === 'wait') return; roomState = 'wait';
   const no = () => { roomState = 'no'; room = null; online(); if (net) say('The online connection was lost. Reload the page to get back in'); };
@@ -376,7 +381,7 @@ function pump() {
   if (invite && !net && !(ol && ol.st === 'wait')) { const p = others().find(p => p.presence.ol.st === 'wait' && p.presence.ol.gid === invite); if (p) { const id = invite; invite = ''; return join({ id, peer: p.peer }); } }
   if (ol && ol.st === 'wait') {
     const p = others().find(p => { const o = p.presence.ol; return o.st === 'play' && o.gid === ol.gid && o.seat === 1; }); if (!p) return;
-    const mode = ol.mode; enter({ gid: ol.gid, seat: 0, k: 0, opp: nick(p.presence.ol.n), peer: p.peer }); ol.opp = p.peer; begin(Rules.fresh(mode, 'net', '', setup())); sync(); menu(false); say(net.opp + ' joined. You break: drag to aim, then pull the cue down and let go'); return;
+    const mode = ol.mode; enter({ gid: ol.gid, seat: 0, k: 0, opp: nick(p.presence.ol.n), peer: p.peer }); ol.opp = p.peer; begin(Rules.startLag(Rules.fresh(mode, 'net', '', setup()))); sync(); menu(false); prompt(net.opp + ' joined'); return;
   }
   if (!net) return;
   const c = others().filter(p => { const o = p.presence.ol; return o.st === 'play' && o.gid === net.gid && o.seat === 1 - net.seat; }), p = c.find(p => p.peer === net.peer) || c[0];
@@ -423,7 +428,7 @@ function online() { // the Online part of the menu
 function host() { audio(); invite = ''; ol = { v: 1, st: 'wait', gid: gameId(), n: myNick(), mode: pick.mode }; if (window.WebRoom) try { localStorage.setItem(waitKey, JSON.stringify({ gid: ol.gid, pick, t: Date.now() })); } catch (e) {} pub(); online(); }
 function join(w) { audio(); enter({ gid: w.id, seat: 1, k: -1, peer: w.peer, goneAt: Date.now() }); pub(); online(); pump(); }
 function rejoin(s) { audio(); enter({ gid: s.gid, seat: s.seat === 1 ? 1 : 0, k: num(s.k, 0), opp: nick(s.opp) }); begin(unpack(s.s)); hud(); if (g.broken) aimAtBest(); prompt(); sync(); menu(false); pump(); }
-function rematch() { const n = Rules.fresh(g.mode, 'net', '', { tb: g.tb }); n.lv = g.lv; n.tgt = g.tgt; n.first = n.turn = 1 - (g.first || 0); begin(n); net.k++; sync(); menu(false); }
+function rematch() { const n = Rules.fresh(g.mode, 'net', '', { tb: g.tb }); n.lv = g.lv; n.tgt = g.tgt; begin(Rules.startLag(n)); net.k++; sync(); menu(false); }
 try { $('nick').value = localStorage.getItem('colorball-nick') || ''; } catch (e) {}
 $('nick').addEventListener('input', () => { try { localStorage.setItem('colorball-nick', $('nick').value); } catch (e) {} if (ol) { ol.n = myNick(); pub(); } });
 // ---------------------------------------------------------------- guide: the same physics, run ahead
@@ -547,7 +552,7 @@ $('chips').onclick = e => { const b = e.target.closest('button'); if (!b || !can
 const menu = v => { $('menu').classList.toggle('show', v); if (v) { paint(); $('bgo').focus({ preventScroll: true }); $('menu').scrollTop = 0; } else view.focus({ preventScroll: true }); };
 const paint = () => { $('about').textContent = ABOUT[pick.table] + ' ' + PLAYS[pick.felt]; $('erules').style.display = pick.mode === '8' ? '' : 'none'; $('crules').style.display = pick.mode === 'c' ? '' : 'none'; $('rrules').style.display = $('frock').style.display = pick.mode === 'r' ? '' : 'none'; $('olv').style.display = pick.mode === 'r' ? '' : 'none'; { const t = [0, 1].map(i => Rules.goal(+pick.race, +pick['lv' + i])); $('rgoal').textContent = `You need ${t[0]}, they need ${t[1]}.`; } document.querySelectorAll('.opt button').forEach(b => b.setAttribute('aria-pressed', pick[b.parentNode.dataset.k] === b.dataset.v)); $('fopp').style.display = pick.mode === 'p' ? 'none' : ''; $('fprac').style.display = pick.mode === 'p' ? '' : 'none'; if (pick.opp === 'net' && pick.mode !== 'p') connect(); online(); };
 document.querySelectorAll('.opt button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.k; pick[k] = b.dataset.v; if (k === 'table') pick.felt = Pool.TABLES[pick.table].felt; if ((k === 'table' || k === 'felt') && !net && !g.broken && !g.shots && phase === 'aim') begin(g.mode === 'p' ? practice() : Rules.fresh(g.mode, g.opp, g.level, setup())); paint(); });
-$('bnew').onclick = () => menu(true); $('bback').onclick = () => menu(false); $('bgo').onclick = () => { audio(); menu(false); newGame(); };
+$('bnew').onclick = () => menu(true); $('bback').onclick = () => { menu(false); if (!net && !ol && g.mode !== 'p' && !g.lag && !g.broken && !g.shots && phase === 'aim') begin(Rules.startLag(g)); }; $('bgo').onclick = () => { audio(); menu(false); newGame(); };
 addEventListener('hashchange', () => { invite = inviteId(); if (invite && !net) { pick.opp = 'net'; menu(true); pump(); } });
 addEventListener('keydown', e => {
   if (e.key === 'Escape') return menu(false); if (e.target.matches('input,button') || !canAim()) return; const s = e.shiftKey ? 0.0004 : 0.002;
@@ -592,6 +597,7 @@ function frame(dt) {
     cue.rotation.set(0, ang, -phi); cue.position.set(c.x + dy * t.a * R + sp * dx * t.b * R - cp * dx * k, R + cp * t.b * R + sp * k, -(c.y - dx * t.a * R + sp * dy * t.b * R - cp * dy * k)); }
   if (dirty) updateGuide(); else if (phase !== 'aim' && lnCue.visible) updateGuide();
   if (phase !== 'aim') callUI(); else if (isAway()) callUI();
+  { const p = g.lag && g.lag.at[0]; lagRing.visible = !!p; if (p) lagRing.position.set(p[0], lagRing.position.y, -p[1]); }
   { const id = comboing() ? (g.call[0] || {}).id : calling() && !isAway() ? active() : 0, b = id && g.w.balls.find(q => q.id === id && q.on); callRing.visible = !!b; if (b) { callRing.position.x = b.x; callRing.position.z = -b.y; callRing.material.opacity = sel === id || g.call.some(c => c.id === id) ? 0.95 : 0.4; } }
   camera(dt); gl.render(scene, cam);
 }
