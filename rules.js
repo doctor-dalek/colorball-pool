@@ -19,21 +19,20 @@ var Rules = (function () {
   const color = id => id > 8 ? id - 8 : id;
   const COLORS = ['', 'yellow', 'blue', 'red', 'purple', 'orange', 'green', 'maroon'];
   const onTable = w => w.balls.filter(b => b.on && b.id).map(b => b.id);
-  const FOOT = C.HL / 2;
 
   function rack9() {
     const b = Pool.rack().filter(x => x.id < 10), gap = 2 * R + 0.00012, rest = [2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5);
     [1, 2, 3, 2, 1].forEach((n, r) => { for (let i = 0; i < n; i++) {
       const id = r === 0 ? 1 : r === 2 && i === 1 ? 9 : rest.pop(), o = b.find(x => x.id === id);
-      o.x = FOOT + r * gap * 0.8660254; o.y = (i - (n - 1) / 2) * gap; } });
+      o.x = (C.HL / 2) + r * gap * 0.8660254; o.y = (i - (n - 1) / 2) * gap; } });
     return b;
   }
   function rackColors() { // the ball from the middle of the back row fills the 8's spot
-    const all = Pool.rack(), b8 = all.find(b => b.id === 8), m = all.filter(b => b.id && b.x > FOOT + 3.5 * 2 * R * 0.866).sort((p, q) => Math.abs(p.y) - Math.abs(q.y))[0];
+    const all = Pool.rack(), b8 = all.find(b => b.id === 8), m = all.filter(b => b.id && b.x > (C.HL / 2) + 3.5 * 2 * R * 0.866).sort((p, q) => Math.abs(p.y) - Math.abs(q.y))[0];
     m.x = b8.x; m.y = b8.y; return all.filter(b => b.id !== 8);
   }
   function rackRocks() { // random, centre spot empty and over the foot spot, no same-colour neighbours, no matching back corners
-    const gap = 2 * R + 0.00012, spots = []; for (let r = 0; r < 5; r++) for (let i = 0; i <= r; i++) if (!(r === 2 && i === 1)) spots.push([r, i, FOOT + (r - 2) * gap * 0.8660254, (i - r / 2) * gap]);
+    const gap = 2 * R + 0.00012, spots = []; for (let r = 0; r < 5; r++) for (let i = 0; i <= r; i++) if (!(r === 2 && i === 1)) spots.push([r, i, (C.HL / 2) + (r - 2) * gap * 0.8660254, (i - r / 2) * gap]);
     const ids = [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15], corner = spots.map((s, k) => s[0] === 0 || (s[0] === 4 && (s[1] === 0 || s[1] === 4)) ? k : -1).filter(k => k >= 0);
     for (;;) {
       for (let k = 13; k > 0; k--) { const n = Math.floor(Math.random() * (k + 1)); [ids[k], ids[n]] = [ids[n], ids[k]]; }
@@ -45,7 +44,8 @@ var Rules = (function () {
   const goal = (pro, lv) => Math.max(1, Math.round(pro * [0.25, 0.5, 1][lv]));
   function fresh(mode, opp, level, o) {
     const lv = o && o.lv || [1, 1], pro = o && o.pro || 12;
-    return { tb: Pool.tableOf(o && o.tb), lv: lv.slice(), tgt: lv.map(l => goal(pro, l)), pend: [], rk: 1, mode, opp, level, turn: 0, groups: [null, null], broken: false, inHand: true, kitchen: true, over: false, shots: 0, potted: 0, color: [0, 0], score: [0, 0], sunk: [0, 0], call: [], chain: 0, left: 2, w: world(rackFor(mode)) };
+    const tb = Pool.setTable(o && o.tb); // sets the table size before the balls are racked
+    return { tb, lv: lv.slice(), tgt: lv.map(l => goal(pro, l)), pend: [], rk: 1, mode, opp, level, turn: 0, groups: [null, null], broken: false, inHand: true, kitchen: true, over: false, shots: 0, potted: 0, color: [0, 0], score: [0, 0], sunk: [0, 0], call: [], chain: 0, left: 2, w: world(rackFor(mode)) };
   }
   const rogue = (g, ids, id) => (g.mode === 'c' || g.mode === 'r') && g.chain !== color(id) && !(g.pend || []).includes(color(id)) && ids.filter(i => color(i) === color(id)).length === 1;
   // balls the shooter may legally hit first
@@ -130,7 +130,7 @@ var Rules = (function () {
   function settle(g, ev, before) {
     const r = judge(g, ev, before), t = g.turn;
     g.shots++; g.potted += r.pots.length;
-    for (const id of r.respot) put(g.w, id, FOOT, 0, 1);
+    for (const id of r.respot) put(g.w, id, (C.HL / 2), 0, 1);
     if (r.group) { g.groups[t] = r.group; g.groups[1 - t] = r.group === 'solid' ? 'stripe' : 'solid'; }
     const wasBreak = !g.broken; if (r.first || r.pots.length) g.broken = true;
     if (r.scratch) put(g.w, 0, -C.HL / 2, 0, -1);

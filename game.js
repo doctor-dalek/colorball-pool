@@ -2,7 +2,7 @@
 {
 
 const $ = id => document.getElementById(id);
-const { C, pockets, cushions, clone, strike, step, spinBall } = Pool, R = C.R, HL = C.HL, HW = C.HW, PI = Math.PI;
+const { C, pockets, cushions, clone, strike, step, spinBall } = Pool, R = C.R, PI = Math.PI; let HL = C.HL, HW = C.HW;
 const T = window.THREE;
 let gl = null;
 try { gl = new T.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); }
@@ -33,17 +33,21 @@ const plankTex = (hue, sat, lum) => tex(1024, 1024, (x, w, h) => { for (let r = 
 const clothM = new T.MeshStandardMaterial({ map: cloth, roughness: 0.95, envMapIntensity: 0.25, side: T.DoubleSide });
 const woodM = new T.MeshStandardMaterial({ map: wood, roughness: 0.3, envMapIntensity: 0.5 });
 const blackM = new T.MeshStandardMaterial({ color: lin('#0c0a09'), roughness: 0.75, envMapIntensity: 0.25, side: T.DoubleSide });
-const add = (g, m, o = {}) => { const e = new T.Mesh(g, m); e.position.set(o.x || 0, o.y || 0, o.z || 0); e.castShadow = !!o.cast; e.receiveShadow = o.recv !== false; (o.to || scene).add(e); return e; };
+let into = scene; const add = (g, m, o = {}) => { const e = new T.Mesh(g, m); e.position.set(o.x || 0, o.y || 0, o.z || 0); e.castShadow = !!o.cast; e.receiveShadow = o.recv !== false; (o.to || into).add(e); return e; };
 const flat = e => { e.rotation.x = -PI / 2; return e; };
 
 const INN = 0.05, OUT = 0.155, RH = 0.046;
-const bed = new T.Shape(), BX = HL + 0.14, BY = HW + 0.14; // wider than every pocket hole
-bed.moveTo(-BX, -BY); bed.lineTo(BX, -BY); bed.lineTo(BX, BY); bed.lineTo(-BX, BY); bed.closePath();
-for (const p of pockets) { const h = new T.Path(); h.absarc(p.x, p.y, p.r, 0, PI * 2, true); bed.holes.push(h); }
-const bedG = new T.ShapeGeometry(bed, 40); flat(add(bedG, clothM));
 // marks on the cloth: one picture stretched over the whole bed
 const stainM = new T.MeshStandardMaterial({ transparent: true, roughness: 0.95, envMapIntensity: 0.15, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-const stain = flat(add(bedG, stainM)); stain.position.y = 0.0003; stain.visible = false; stain.renderOrder = -2;
+let BX, BY, bedG, stain, floor, tableG = null;
+function buildTable() { // everything whose shape depends on the size of the table
+  HL = C.HL; HW = C.HW; if (tableG) { scene.remove(tableG); tableG.traverse(e => e.geometry && e.geometry.dispose()); }
+  tableG = new T.Group(); scene.add(tableG); into = tableG;
+const bed = new T.Shape(); BX = HL + 0.14; BY = HW + 0.14; // wider than every pocket hole
+bed.moveTo(-BX, -BY); bed.lineTo(BX, -BY); bed.lineTo(BX, BY); bed.lineTo(-BX, BY); bed.closePath();
+for (const p of pockets) { const h = new T.Path(); h.absarc(p.x, p.y, p.r, 0, PI * 2, true); bed.holes.push(h); }
+bedG = new T.ShapeGeometry(bed, 40); flat(add(bedG, clothM));
+stain = flat(add(bedG, stainM)); stain.position.y = 0.0003; stain.visible = false; stain.renderOrder = -2;
 for (const p of pockets) {
   add(new T.CylinderGeometry(p.r * 1.01, p.r * 0.9, 0.13, 40, 1, true), blackM, { x: p.x, z: -p.y, y: -0.066 });
   flat(add(new T.CircleGeometry(p.r, 32), new T.MeshBasicMaterial({ color: 0x030202 }), { x: p.x, z: -p.y, y: -0.125 }));
@@ -61,7 +65,6 @@ for (const c of cushions) { // each cushion: sloped top, undercut nose, angled j
   add(g, clothM, { cast: true });
 }
 const roundRect = (o, x, y, r) => { o.moveTo(-x + r, -y); o.lineTo(x - r, -y); o.absarc(x - r, -y + r, r, -PI / 2, 0, false); o.lineTo(x, y - r); o.absarc(x - r, y - r, r, 0, PI / 2, false); o.lineTo(-x + r, y); o.absarc(-x + r, y - r, r, PI / 2, PI, false); o.lineTo(-x, -y + r); o.absarc(-x + r, -y + r, r, PI, PI * 1.5, false); return o; };
-let floor;
 { // rail tops with the pocket cut-outs
   const s = roundRect(new T.Shape(), HL + OUT, HW + OUT, 0.06), h = new T.Path(), X = HL + INN, Y = HW + INN;
   const arc = (p, x0, y0, x1, y1) => { h.lineTo(x0, y0); h.absarc(p.x, p.y, p.r, Math.atan2(y0 - p.y, x0 - p.x), Math.atan2(y1 - p.y, x1 - p.x), false); };
@@ -71,14 +74,17 @@ let floor;
   flat(add(new T.ExtrudeGeometry(s, { depth: RH - 0.005, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.005, bevelOffset: -0.005, bevelSegments: 3, curveSegments: 24 }), woodM, { cast: true, y: 0 }));
   const a = roundRect(new T.Shape(), HL + OUT - 0.006, HW + OUT - 0.006, 0.056), b = roundRect(new T.Path(), BX, BY, 0.047); a.holes.push(b);
   flat(add(new T.ExtrudeGeometry(a, { depth: 0.2, bevelEnabled: false, curveSegments: 16 }), woodM, { cast: true, y: -0.202 }));
-  for (const x of [-1.05, 1.05]) for (const z of [-0.48, 0.48]) add(new T.CylinderGeometry(0.085, 0.055, 0.6, 24), woodM, { x, z, y: -0.48, cast: true });
-  floor = flat(add(new T.PlaneGeometry(24, 24), new T.MeshStandardMaterial({ map: planks, roughness: 0.55, envMapIntensity: 0.12 }), { y: -0.78 }));
+  for (const x of [0.22 - HL, HL - 0.22]) for (const z of [0.155 - HW, HW - 0.155]) add(new T.CylinderGeometry(0.085, 0.055, 0.6, 24), woodM, { x, z, y: -0.48, cast: true });
+  if (!floor) floor = flat(add(new T.PlaneGeometry(24, 24), new T.MeshStandardMaterial({ map: planks, roughness: 0.55, envMapIntensity: 0.12 }), { y: -0.78, to: scene }));
   const pearl = new T.MeshStandardMaterial({ color: lin('#fff6e2'), roughness: 0.25 }), dia = (x, y) => { const e = flat(add(new T.CircleGeometry(0.0085, 4), pearl, { x, z: -y, y: RH + 0.0008 })); e.scale.set(x > HL || x < -HL ? 1.5 : 0.8, x > HL || x < -HL ? 0.8 : 1.5, 1); };
   for (let i = 1; i < 8; i++) if (i !== 4) for (const y of [-1, 1]) dia(-HL + i * HL / 4, y * (HW + 0.105));
   for (let i = 1; i < 4; i++) for (const x of [-1, 1]) dia(x * (HL + 0.105), -HW + i * HW / 2);
   const mark = new T.MeshBasicMaterial({ color: lin('#d9eef7'), transparent: true, opacity: 0.45 });
   flat(add(new T.CircleGeometry(0.007, 20), mark, { x: HL / 2, y: 0.0006, recv: false })); flat(add(new T.PlaneGeometry(0.003, HW * 2), mark, { x: -HL / 2, y: 0.0006, recv: false }));
 }
+  into = scene;
+}
+buildTable();
 // balls
 const HUE = ['#f5ecd8', '#f2b705', '#1547b8', '#cf1f26', '#55208f', '#ee6a10', '#0b7a43', '#7a1420', '#131313'], hue = id => HUE[id > 8 ? id - 8 : id];
 const ballTex = id => tex(1024, 512, (x, w, h) => {
@@ -149,9 +155,10 @@ for (let i = 0; i < 4; i++) { const side = i % 2, e = add(new T.PlaneGeometry(si
 let shown = '';
 function applyTable() { // make the physics and the look match the game being played
   const t = Pool.setTable(g.tb), key = JSON.stringify(t); if (key === shown) return; const changed = shown !== ''; shown = key; g.tb = t; dirty = true;
+  if (HL !== C.HL) { buildTable(); rings.forEach((m, i) => { m.position.x = pockets[i].x; m.position.z = -pockets[i].y; }); }
   const k = LOOKS[t.id], d = { new: 0, mid: 0, worn: 0.16, dirty: 0.34 }[t.f];
   clothM.map = once('c' + t.id + t.f, () => t.id === 'pro' && t.f === 'mid' ? cloth : clothTex(mix(t.f === 'new' && t.id === 'pro' ? '#0a72a8' : k.cloth, '#5b5340', d), { new: 0, mid: 0, worn: 900, dirty: 2200 }[t.f])); woodM.map = once('w' + t.id, () => t.id === 'pro' ? wood : woodTex(...k.wood)); woodM.roughness = t.id === 'bar' || t.id === 'old' ? 0.55 : 0.3; floor.material.map = once('f' + t.id, () => t.id === 'pro' ? planks : plankTex(...k.floor));
-  stain.visible = t.f === 'worn' || t.f === 'dirty'; if (stain.visible) stainM.map = once('s' + t.f, () => stainTex(t.f)); stainM.needsUpdate = clothM.needsUpdate = woodM.needsUpdate = floor.material.needsUpdate = true;
+  stain.visible = t.f === 'worn' || t.f === 'dirty'; if (stain.visible) stainM.map = once('s' + t.f + HL, () => stainTex(t.f)); stainM.needsUpdate = clothM.needsUpdate = woodM.needsUpdate = floor.material.needsUpdate = true;
   scene.background.copy(lin(k.bg)); scene.fog.color.copy(lin(k.bg)); spot.color.copy(lin(k.spot)); spot.intensity = k.power; hemi.intensity = k.hemi;
   neonL.intensity = neonR.intensity = k.neon ? 0.5 : 0; if (k.neon) { neonL.color.copy(lin(k.neon[1])); neonR.color.copy(lin(k.neon[0])); }
   walls.visible = !!k.wall; if (k.wall) walls.children.forEach((e, i) => { const c = k.neon && k.neon[i % 2]; e.material.map = once('wall' + k.wall + (c || ''), () => tex(1536, 512, (x, w, h) => wallArt[k.wall](x, w, h, c))); e.material.needsUpdate = true; });
@@ -159,7 +166,7 @@ function applyTable() { // make the physics and the look match the game being pl
   meshes.forEach(m => { m.material.color.setRGB(1 - 0.1 * grime, 1 - 0.14 * grime, 1 - 0.24 * grime); m.material.roughness = 0.14 + 0.22 * grime; m.material.clearcoat = 1 - 0.6 * grime; });
 }
 const tableName = t => LOOKS[t.id].name + (t.f === Pool.TABLES[t.id].felt ? '' : ', ' + FELT[t.f] + ' felt');
-const ABOUT = { pro: 'The original: dead level, lively cushions.', home: 'Clean and well kept. Close to level, with slightly softer cushions.', bar: 'Soft cushions, a subtle lean, and sometimes one nearly dead rail.', old: 'Tired cushions and the most lean. Slow balls drift, so watch where they go.' };
+const ABOUT = { pro: 'The original: dead level, lively cushions.', home: 'Clean and well kept. Close to level, with slightly softer cushions.', bar: 'A 7-foot table with soft cushions, a subtle lean, and sometimes one nearly dead rail.', old: 'Tired cushions and the most lean. Slow balls drift, so watch where they go.' };
 const PLAYS = { new: 'New felt is slick and fast: the ball slides, then rolls a long way.', mid: 'Broken-in felt plays at normal speed.', worn: 'Worn felt is a little slow.', dirty: 'Dirty felt is slow and grabby, spin dies sooner, and grubby balls cling.' };
 // ---------------------------------------------------------------- game state
 let g = Rules.fresh('r', 'cpu', 'medium'), pick = { mode: 'r', opp: 'medium', lv0: '1', lv1: '1', race: '12', table: 'pro', felt: 'mid' };
@@ -269,8 +276,8 @@ const round = v => Math.round(v * 1e6) / 1e6;
 function pack(g) { return { tb: g.tb, m: g.mode, t: g.turn, gr: g.groups, br: g.broken, ih: g.inHand, kt: g.kitchen, ov: g.over, wn: num(g.winner, -1), sh: g.shots, po: g.potted, co: g.color, sc: g.score, su: g.sunk, cl: g.call, ch: g.chain, lf: g.left, fs: g.first || 0, lv: g.lv, tg: g.tgt, pd: g.pend, rk: g.rk, lk: !!g.lock, b: g.w.balls.map(b => [b.id, round(b.x), round(b.y), b.on ? 1 : 0, b.pocket]) }; }
 function unpack(s) { // comes from another device: take nothing on trust
   if (!s || !GAMES[s.m] || !Array.isArray(s.b)) return null;
-  const n = Rules.fresh(s.m, 'net', ''), two = (a, d) => [0, 1].map(i => num(a && a[i], d)), seat = v => v === 1 ? 1 : 0, lim = (v, m) => Math.max(-m, Math.min(m, v));
-  for (const b of n.w.balls) { const q = s.b.find(q => Array.isArray(q) && q[0] === b.id); if (!q || !Number.isFinite(q[1]) || !Number.isFinite(q[2])) return null; b.x = lim(q[1], HL + 0.1); b.y = lim(q[2], HW + 0.1); b.on = !!q[3]; b.pocket = num(q[4], -1); const was = g.w.balls.find(o => o.id === b.id); if (was) b.q = was.q; }
+  const n = Rules.fresh(s.m, 'net', '', { tb: s.tb }), two = (a, d) => [0, 1].map(i => num(a && a[i], d)), seat = v => v === 1 ? 1 : 0, lim = (v, m) => Math.max(-m, Math.min(m, v));
+  for (const b of n.w.balls) { const q = s.b.find(q => Array.isArray(q) && q[0] === b.id); if (!q || !Number.isFinite(q[1]) || !Number.isFinite(q[2])) return null; b.x = lim(q[1], C.HL + 0.1); b.y = lim(q[2], C.HW + 0.1); b.on = !!q[3]; b.pocket = num(q[4], -1); const was = g.w.balls.find(o => o.id === b.id); if (was) b.q = was.q; }
   const ids = n.w.balls.map(b => b.id);
   return Object.assign(n, { tb: Pool.tableOf(s.tb), turn: seat(s.t), groups: [0, 1].map(i => ['solid', 'stripe'].includes(s.gr && s.gr[i]) ? s.gr[i] : null), broken: !!s.br, inHand: !!s.ih, kitchen: !!s.kt, over: !!s.ov, winner: num(s.wn, -1), shots: num(s.sh, 0), potted: num(s.po, 0), color: two(s.co, 0), score: two(s.sc, 0), sunk: two(s.su, 0), call: (Array.isArray(s.cl) ? s.cl : []).filter(c => c && ids.includes(c.id) && (pockets[c.p] || c.p === -1)).slice(0, 2).map(c => ({ id: c.id, p: c.p })), chain: num(s.ch, 0), left: num(s.lf, 2), first: seat(s.fs), lv: two(s.lv, 1).map(v => v === 0 || v === 2 ? v : 1), tgt: two(s.tg, 6), pend: (Array.isArray(s.pd) ? s.pd : []).filter(v => v > 0 && v < 8).slice(0, 7), rk: num(s.rk, 1), lock: !!s.lk });
 }
@@ -427,7 +434,7 @@ document.querySelectorAll('#mini button').forEach(b => b.onclick = () => callPoc
 $('chips').onclick = e => { const b = e.target.closest('button'); if (b && canAim()) { sel = +b.dataset.b; if (byColor() && !g.chain) g.call = g.call.length ? [] : [{ id: sel, p: -1 }]; dirty = true; callKey = ''; callUI(); } };
 const menu = v => { $('menu').classList.toggle('show', v); if (v) { paint(); $('bgo').focus({ preventScroll: true }); $('menu').scrollTop = 0; } else view.focus({ preventScroll: true }); };
 const paint = () => { $('about').textContent = ABOUT[pick.table] + ' ' + PLAYS[pick.felt]; $('crules').style.display = pick.mode === 'c' ? '' : 'none'; $('rrules').style.display = $('frock').style.display = pick.mode === 'r' ? '' : 'none'; $('olv').style.display = pick.mode === 'r' ? '' : 'none'; { const t = [0, 1].map(i => Rules.goal(+pick.race, +pick['lv' + i])); $('rgoal').textContent = `You need ${t[0]}, they need ${t[1]}.`; } document.querySelectorAll('.opt button').forEach(b => b.setAttribute('aria-pressed', pick[b.parentNode.dataset.k] === b.dataset.v)); $('fopp').style.display = pick.mode === 'p' ? 'none' : ''; if (pick.opp === 'net' && pick.mode !== 'p') connect(); online(); };
-document.querySelectorAll('.opt button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.k; pick[k] = b.dataset.v; if (k === 'table') pick.felt = Pool.TABLES[pick.table].felt; if ((k === 'table' || k === 'felt') && !net && !g.broken && phase === 'aim') g.tb = Pool.tableOf(setup().tb); paint(); });
+document.querySelectorAll('.opt button').forEach(b => b.onclick = () => { const k = b.parentNode.dataset.k; pick[k] = b.dataset.v; if (k === 'table') pick.felt = Pool.TABLES[pick.table].felt; if ((k === 'table' || k === 'felt') && !net && !g.broken && !g.shots && phase === 'aim') begin(Rules.fresh(g.mode, g.opp, g.level, setup())); paint(); });
 $('bnew').onclick = () => menu(true); $('bback').onclick = () => menu(false); $('bgo').onclick = () => { audio(); menu(false); newGame(); };
 addEventListener('hashchange', () => { invite = inviteId(); if (invite && !net) { pick.opp = 'net'; menu(true); pump(); } });
 addEventListener('keydown', e => {

@@ -21,13 +21,16 @@ var Pool = (function () {
     dipX: 0, dipY: 0, dipZ: 0, dipS: 0.3, // one low spot in the slate: where, how deep, how wide
     dt: 1 / 3000
   };
-  const R = C.R, HL = C.HL, HW = C.HW, sN = C.noseSin, cN = Math.sqrt(1 - sN * sN), Rc = R * cN;
+  let HL = C.HL, HW = C.HW;
+  const R = C.R, sN = C.noseSin, cN = Math.sqrt(1 - sN * sN), Rc = R * cN;
 
   // ---- table geometry -------------------------------------------------
   const DEPTH = 0.05, CM = 0.0827, SM = 0.0648;
   const rad = d => d * Math.PI / 180, ca = Math.cos, sa = Math.sin;
   const cLen = DEPTH / sa(rad(38)), sLen = DEPTH / sa(rad(76));
   const pockets = [], cushions = [], segs = [];
+  function layout(hl, hw) { // put the pockets and cushions where this size of table has them
+  C.HL = HL = hl; C.HW = HW = hw; pockets.length = cushions.length = segs.length = 0;
   for (const x of [-1, 1]) for (const y of [-1, 1])
     pockets.push({ x: x * (HL + 0.026), y: y * (HW + 0.026), r: 0.06, ax: x * (HL - 0.012), ay: y * (HW - 0.012), dx: x * Math.SQRT1_2, dy: y * Math.SQRT1_2 });
   for (const y of [-1, 1]) pockets.push({ x: 0, y: y * (HW + 0.063), r: 0.058, ax: 0, ay: y * (HW + 0.02), dx: 0, dy: y, side: true });
@@ -39,6 +42,8 @@ var Pool = (function () {
   for (const c of cushions) for (let i = 0; i < 3; i++)
     segs.push({ c: cushions.indexOf(c), e: 1, x: c[i][0], y: c[i][1], dx: c[i + 1][0] - c[i][0], dy: c[i + 1][1] - c[i][1], face: i !== 1 });
   for (const s of segs) s.l2 = s.dx * s.dx + s.dy * s.dy;
+  }
+  layout(HL, HW);
 
   // ---- tables and felt -------------------------------------------------
   /* Felt sets how the ball travels: fresh worsted cloth is slick and fast, dirt and chalk make it slow and grabby.
@@ -49,15 +54,16 @@ var Pool = (function () {
     worn: { muRoll: 0.013, muSlide: 0.215, spinDecay: 11.5, grip: 1.15 },
     dirty: { muRoll: 0.016, muSlide: 0.235, spinDecay: 14, grip: 1.45 }
   };
+  const FT9 = [1.27, 0.635], FT7 = [0.9906, 0.4953]; // half the playing surface: 50 x 100 in, 39 x 78 in
   const TABLES = {
-    pro: { felt: 'mid', rail: 1, dead: 1, lean: [0, 0], dip: 0 },
-    home: { felt: 'new', rail: 0.975, dead: 1, lean: [0.0001, 0.0004], dip: 0 },
-    bar: { felt: 'dirty', rail: 0.93, dead: 0.9, lean: [0.0008, 0.0016], dip: 0.0004 },
-    old: { felt: 'worn', rail: 0.9, dead: 0.87, lean: [0.0013, 0.0024], dip: 0.0007 }
+    pro: { size: FT9, felt: 'mid', rail: 1, dead: 1, lean: [0, 0], dip: 0 },
+    home: { size: FT9, felt: 'new', rail: 0.975, dead: 1, lean: [0.0001, 0.0004], dip: 0 },
+    bar: { size: FT7, felt: 'dirty', rail: 0.93, dead: 0.9, lean: [0.0008, 0.0016], dip: 0.0004 },
+    old: { size: FT9, felt: 'worn', rail: 0.9, dead: 0.87, lean: [0.0013, 0.0024], dip: 0.0007 }
   };
   const tableOf = t => { const id = t && Object.prototype.hasOwnProperty.call(TABLES, t.id) ? t.id : 'pro', f = t && Object.prototype.hasOwnProperty.call(FELTS, t.f) ? t.f : TABLES[id].felt, n = t && Number.isFinite(t.s) ? Math.abs(Math.floor(t.s)) % 1000 : 0; return { id, f, s: n }; };
   function setTable(t) {
-    t = tableOf(t); const k = TABLES[t.id], h = n => ((t.s * 7919 + n * 104729) % 1000) / 1000, a = h(1) * 2 * Math.PI, m = k.lean[0] + (k.lean[1] - k.lean[0]) * h(2);
+    t = tableOf(t); const k = TABLES[t.id]; if (HL !== k.size[0]) layout(...k.size); const h = n => ((t.s * 7919 + n * 104729) % 1000) / 1000, a = h(1) * 2 * Math.PI, m = k.lean[0] + (k.lean[1] - k.lean[0]) * h(2);
     Object.assign(C, FELTS[t.f], { rail: k.rail, leanX: m * ca(a), leanY: m * sa(a), dipZ: k.dip, dipX: (h(3) - 0.5) * HL * 1.4, dipY: (h(4) - 0.5) * HW * 1.2 });
     const dead = Math.floor(h(5) * 6); for (const s of segs) s.e = s.c === dead ? k.dead : 1; return t;
   }
