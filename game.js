@@ -175,7 +175,7 @@ const PLAYS = { new: 'New felt is slick and fast: the ball slides, then rolls a 
 let g = Rules.fresh('r', 'cpu', 'medium'), pick = { mode: 'r', opp: 'medium', lv0: '1', lv1: '1', race: '12', table: 'pro', felt: 'mid' };
 const called = () => g.mode === 'c' || g.mode === 'r', setup = () => ({ lv: [+pick.lv0, +pick.lv1], pro: +pick.race, tb: { id: pick.table, f: pick.felt, s: Math.floor(Math.random() * 1000) } }), HOW = ['Calls colors', 'Calls pockets', 'Calls both balls'];
 let phase = 'aim', ang = 0, power = 0, tip = { a: 0, b: 0 }, tilt = 0, guide = 2, top = false, sound = true, dirty = true, before = [], msgFoul = false;
-let side = false, look = false, reframe = false, zm = 1, pan = { x: 0, y: 0 }, sYaw = 0, sPitch = 0.5, sDist = 2, camD = 2;
+let held = false, side = false, look = false, reframe = false, zm = 1, pan = { x: 0, y: 0 }, sYaw = 0, sPitch = 0.5, sDist = 2, camD = 2;
 let aimed = 0, sel = 0, pitch = 0.4, dist = 1.35, orbit = 0, topMemo = null, cpu = null, swing = null, acc = 0, seen = 0, slow = 0, lastV = 0;
 const falling = new Map(), maxV = 9.6;
 const speedOf = p => 0.15 + Math.pow(p, 1.8) * (maxV - 0.15);
@@ -259,7 +259,7 @@ function callPocket(p) {
 }
 function begin(n) { g = n; phase = g.over ? 'over' : 'aim'; cpu = swing = null; falling.clear(); msgFoul = false; orbit = 0; slow = acc = seen = 0; $('msg').style.visibility = ''; setTop(false); topMemo = null; resetShot(); ang = 0; hud(); prompt(); }
 function newGame() { if (net || ol) leave(); begin(Rules.fresh(pick.mode, pick.opp === '2p' ? '2p' : 'cpu', pick.opp, setup())); }
-function resetShot() { setPower(0); tip = { a: 0, b: 0 }; tilt = 0; sel = 0; tray = false; setLook(false); if (side || top) reframe = true; callKey = ''; $('tilt').value = 0; showSpin(); dirty = true; }
+function resetShot() { setPower(0); tip = { a: 0, b: 0 }; tilt = 0; sel = 0; tray = false; if (side && !held) reframe = true; callKey = ''; $('tilt').value = 0; showSpin(); dirty = true; }
 function aimAtBest() { // start each turn facing the nearest legal ball
   const c = cueBall(), ids = Rules.targets(g); let best = null; for (const b of g.w.balls) if (b.on && ids.includes(b.id)) { const d = Math.hypot(b.x - c.x, b.y - c.y); if (!best || d < best.d) best = { d, b }; }
   if (best) ang = Math.atan2(best.b.y - c.y, best.b.x - c.x); dirty = true;
@@ -401,11 +401,9 @@ const want = { p: new T.Vector3(), q: new T.Quaternion() }, M = new T.Matrix4(),
 function camera(dt) {
   const W = innerWidth, H = innerHeight, port = W / H < 0.95, up = V(0, 1, 0), tgt = V(0, 0, 0), tf = Math.tan(cam.fov * PI / 360);
   if (top) {
-    const fw = Math.max(0.45, (W - (port ? 130 : 190)) / W), fh = Math.max(0.45, (H - (port ? 350 : 250)) / H), ex = (port ? HW : HL) + 0.16, ey = (port ? HL : HW) + 0.16, h = Math.max(ey / (tf * fh), ex / (tf * cam.aspect * fw));
-    if (reframe && !dirty) { reframe = false; if (zm > 1) shotMid(); }
-    const roll = phase !== 'aim' && phase !== 'swing', z = roll ? 1 : zm, x = roll ? 0 : pan.x, y = roll ? 0 : pan.y; camD = h / z; want.p.set(x, camD, -y); tgt.set(x, 0, -y); if (port) up.set(1, 0, 0); else up.set(0, 0, -1);
+    const fw = Math.max(0.45, (W - (port ? 130 : 190)) / W), fh = Math.max(0.45, (H - (port ? 350 : 250)) / H), ex = (port ? HW : HL) + 0.16, ey = (port ? HL : HW) + 0.16, h = Math.max(ey / (tf * fh), ex / (tf * cam.aspect * fw)); camD = h / zm; want.p.set(pan.x, camD, -pan.y); tgt.set(pan.x, 0, -pan.y); if (port) up.set(1, 0, 0); else up.set(0, 0, -1);
   } else if (side) {
-    const far = (port ? 1.75 : 1.9) / (tf * Math.min(cam.aspect, 1.3)), roll = phase !== 'aim' && phase !== 'swing', c = cueBall();
+    const far = (port ? 1.75 : 1.9) / (tf * Math.min(cam.aspect, 1.3)), roll = phase !== 'aim' && phase !== 'swing' && !held, c = cueBall();
     if (reframe && !dirty) { // stand beside the shot: cue ball and target both in the picture
       reframe = false; const gx = ghost.visible ? ghost.position.x : c.x + Math.cos(ang) * 0.8, gy = ghost.visible ? -ghost.position.z : c.y + Math.sin(ang) * 0.8;
       pan.x = (c.x + gx) / 2; pan.y = (c.y + gy) / 2; sYaw = ang + PI / 2; if (Math.cos(sYaw) * pan.x + Math.sin(sYaw) * pan.y > 0) sYaw -= PI; sPitch = port ? 0.75 : 0.5; zm = 1;
@@ -415,7 +413,7 @@ function camera(dt) {
     tgt.set(px, 0.02, -py);
     want.p.set(px - Math.cos(sYaw) * Math.cos(pt) * camD, Math.sin(pt) * camD + 0.06, -(py - Math.sin(sYaw) * Math.cos(pt) * camD));
   } else {
-    const c = cueBall(), roll = phase !== 'aim', yaw = ang + orbit, pt = roll ? Math.max(pitch, 0.5) : pitch, d = roll ? Math.max(dist, port ? 3 : 2.3) : dist, cx = c.on ? c.x : 0, cy = c.on ? c.y : 0, f = roll ? 0.35 : 1;
+    const c = cueBall(), roll = phase !== 'aim', yaw = ang + orbit, pt = roll ? Math.max(pitch, 0.5) : pitch, d = roll && !held ? Math.max(dist, port ? 3 : 2.3) : dist, cx = c.on ? c.x : 0, cy = c.on ? c.y : 0, f = roll ? 0.35 : 1;
     tgt.set(cx * f + (roll ? 0 : Math.cos(yaw) * 0.3), 0.02, -(cy * f + (roll ? 0 : Math.sin(yaw) * 0.3)));
     want.p.set(tgt.x - Math.cos(yaw) * Math.cos(pt) * d, Math.sin(pt) * d + 0.06, tgt.z + Math.sin(yaw) * Math.cos(pt) * d);
   }
@@ -426,13 +424,13 @@ function camera(dt) {
 let ratio = Math.min(devicePixelRatio || 1, 2);
 function resize() { const W = innerWidth, H = innerHeight; gl.setPixelRatio(ratio); gl.setSize(W, H, false); cam.aspect = W / H; cam.fov = W / H < 0.95 ? 54 : 42; cam.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
-function setView(v) { top = v === 'top'; side = v === 'side'; zm = 1; pan = { x: 0, y: 0 }; orbit = 0; reframe = side; if (v === 'cue') { pitch = 0.4; dist = 1.35; } callKey = ''; dirty = true;
+function setView(v) { top = v === 'top'; side = v === 'side'; zm = 1; pan = { x: 0, y: 0 }; orbit = 0; held = false; reframe = side; if (v === 'cue') { pitch = 0.4; dist = 1.35; } callKey = ''; dirty = true;
   document.querySelectorAll('#cams [data-cam]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cam === v)); }
 function setTop(v) { setView(v ? 'top' : 'cue'); }
 function setLook(v) { look = v; $('look').setAttribute('aria-pressed', v); view.style.cursor = v ? 'move' : ''; }
-function shotMid() { const c = cueBall(), gx = ghost.visible ? ghost.position.x : c.x + Math.cos(ang) * 0.4, gy = ghost.visible ? -ghost.position.z : c.y + Math.sin(ang) * 0.4; pan.x = (c.x + gx) / 2; pan.y = (c.y + gy) / 2; keepPan(); }
-const keepPan = () => { const m = top && zm <= 1 ? 0 : 1; pan.x = Math.max(-HL * m, Math.min(HL * m, pan.x)); pan.y = Math.max(-HW * m, Math.min(HW * m, pan.y)); };
+const keepPan = () => { const m = 1; pan.x = Math.max(-HL * m, Math.min(HL * m, pan.x)); pan.y = Math.max(-HW * m, Math.min(HW * m, pan.y)); };
 function lookBy(dx, dy, slide) { // move the camera, never the cue
+  held = true;
   if (top || (side && slide)) {
     const mpp = 2 * camD * Math.tan(cam.fov * PI / 360) / innerHeight, port = innerWidth / innerHeight < 0.95;
     if (top) { if (port) { pan.x += dy * mpp; pan.y += dx * mpp; } else { pan.x -= dx * mpp; pan.y += dy * mpp; } }
@@ -467,10 +465,8 @@ view.addEventListener('pointermove', e => {
   dirty = true;
 });
 const clampP = p => Math.max(0.1, Math.min(1.35, p)), zoom = (f, e) => {
-  if (!top && !side) { dist = Math.max(0.4, Math.min(3.5, dist * f)); return; }
-  const was = zm; zm = Math.max(top ? 1 : 0.4, Math.min(top ? 8 : 3, zm / f));
-  if (top && was <= 1 && zm > 1 && !e) shotMid(); // the + button heads for the shot
-  const p = e && zm > was ? ground(e) : null; if (p && Math.abs(p.x) < HL + 0.2 && Math.abs(p.y) < HW + 0.2) { const k = 1 - was / zm; pan.x += (p.x - pan.x) * k; pan.y += (p.y - pan.y) * k; } keepPan(); };
+  held = true; if (!top && !side) { dist = Math.max(0.4, Math.min(4.5, dist * f)); return; }
+  const was = zm; zm = Math.max(top ? 1 : 0.4, Math.min(top ? 8 : 3, zm / f)); const p = e && zm > was ? ground(e) : null; if (p && Math.abs(p.x) < HL + 0.2 && Math.abs(p.y) < HW + 0.2) { const k = 1 - was / zm; pan.x += (p.x - pan.x) * k; pan.y += (p.y - pan.y) * k; } keepPan(); };
 const up = e => { ptrs.delete(e.pointerId); pinch = 0; if (e.type === 'pointerup' && drag && !drag.looking && !drag.place && drag.moved < 4 && e.timeStamp - drag.t0 < 300 && canAim()) { const p = ground(e), c = cueBall(), pk = p && calling() ? pockets.findIndex(q => Math.hypot(q.x - p.x, q.y - p.y) < 0.11) : -1; const bl = calling() ? ballAt(e.clientX, e.clientY, pk >= 0 ? 14 : 26) : null; if (bl && bl.id !== sel) selectBall(bl.id); else if (pk >= 0) callPocket(pk); else if (p && Math.abs(p.x) < HL + 0.1 && Math.abs(p.y) < HW + 0.1 && Math.hypot(p.x - c.x, p.y - c.y) > 0.06) { ang = Math.atan2(p.y - c.y, p.x - c.x); dirty = true; } } drag = null; };
 view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
 view.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.003), e); }, { passive: false });
@@ -491,7 +487,9 @@ function showSpin() { $('dot').style.transform = `translate(${tip.a * 88}px,${-t
   pad.addEventListener('keydown', e => { const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (k && canAim()) { e.preventDefault(); e.stopPropagation(); let a = tip.a + k[0] * 0.05, b = tip.b + k[1] * 0.05; if (Math.hypot(a, b) <= 0.501) tipTo(a, b); } }); }
 function tipTo(a, b) { const s = $('pad').clientWidth / 88; tip = { a, b }; showSpin(); $('dot').style.transform = `translate(${a * 44 * s}px,${-b * 44 * s}px)`; dirty = true; }
 $('tilt').addEventListener('input', e => { if (canAim()) { tilt = e.target.value * PI / 180; dirty = true; } else e.target.value = tilt * 180 / PI; showSpin(); tipTo(tip.a, tip.b); });
-$('cams').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.cam) { setView(b.dataset.cam); setLook(false); } else if (b.dataset.zoom) zoom(top ? Math.pow(+b.dataset.zoom, 1.7) : +b.dataset.zoom); else setLook(!look); }; $('bguide').onclick = () => { guide = (guide + 2) % 3; $('bguide').textContent = 'Guide: ' + ['off', 'short', 'full'][guide]; dirty = true; };
+{ let t = 0; const stop = () => { clearInterval(t); t = 0; }; // hold + or − to keep zooming
+  document.querySelectorAll('#cams [data-zoom]').forEach(b => { const f = +b.dataset.zoom < 1 ? 1 / 1.022 : 1.022; b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} stop(); let n = 0; t = setInterval(() => { if (n++ < 400) zoom(f); else stop(); }, 16); for (let i = 0; i < 5; i++) zoom(f); }); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture', 'contextmenu']) b.addEventListener(k, stop); }); addEventListener('blur', stop); }
+$('cams').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.cam) { setView(b.dataset.cam); setLook(false); } else if (b.dataset.zoom) { if (!e.detail) zoom(+b.dataset.zoom); } else setLook(!look); }; $('bguide').onclick = () => { guide = (guide + 2) % 3; $('bguide').textContent = 'Guide: ' + ['off', 'short', 'full'][guide]; dirty = true; };
 $('bsound').onclick = () => { sound = !sound; $('bsound').textContent = 'Sound: ' + (sound ? 'on' : 'off'); };
 document.querySelectorAll('#mini button').forEach(b => b.onclick = () => callPocket(+b.dataset.p));
 $('chips').onclick = e => { const b = e.target.closest('button'); if (!b || !canAim()) return; if (b.dataset.pick) { tray = !tray; callKey = ''; callUI(); } else if (comboing()) selectCombo(+b.dataset.b); else selectBall(+b.dataset.b); };

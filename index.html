@@ -56,7 +56,7 @@ input[type=range]{width:104px;height:32px;accent-color:var(--blue);margin:0;disp
 #btns{display:flex;gap:8px;flex-wrap:wrap}
 #pw{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:64px;text-align:center}
 #power{position:relative;height:min(46vh,380px);border-radius:12px;background:var(--panel);border:1px solid var(--edge);touch-action:none;cursor:ns-resize;overflow:hidden}
-#cams{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:calc(min(46vh,380px) + 56px);display:grid;grid-template-columns:52px 52px;gap:5px}#cams button{padding:0;font-size:16px;min-height:44px}#cams [data-zoom]{font-size:24px;line-height:1}#cams [aria-pressed=true]{background:#f6eedd;color:#231713}
+#cams{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:calc(min(46vh,380px) + 56px);display:grid;grid-template-columns:52px 52px;gap:5px}#cams button{padding:0;font-size:16px;min-height:44px}#cams [data-zoom]{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-size:24px;line-height:1}#cams [aria-pressed=true]{background:#f6eedd;color:#231713}
 #fill{position:absolute;inset:0;background:linear-gradient(#58b7e0,#e8c95a 55%,#e2492f);clip-path:inset(0 0 100% 0);opacity:.85}
 #stick{position:absolute;left:50%;top:0;width:12px;height:100%;margin-left:-6px;border-radius:3px;background:linear-gradient(#2d8fc4 0 5px,#f4ecd8 5px 16px,#d8ad6c 16px 55%,#4b1d14 55%);pointer-events:none}
 #pw span{display:block;margin-top:5px;font-size:15px;white-space:nowrap;background:var(--panel);border-radius:6px}
@@ -121,9 +121,9 @@ details{margin:0 0 14px}summary{cursor:pointer;font-weight:600;min-height:44px;d
   <button id="bback" style="width:100%;margin-top:8px">Back to the table</button>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="physics.js?1796935306"></script>
-<script src="rules.js?1796935306"></script>
-<script src="net.js?1796935306"></script>
-<script src="game.js?1796935306"></script>
+<script src="physics.js?1796935424"></script>
+<script src="rules.js?1796935424"></script>
+<script src="net.js?1796935424"></script>
+<script src="game.js?1796935424"></script>
 </body>
 </html>
